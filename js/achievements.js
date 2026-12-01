@@ -58,6 +58,8 @@ export const ACH = [
   { id: 'code_verity', icon: '🏠', name: 'Visita a casa', desc: 'Descubre el tercer código secreto.', secret: true },
   { id: 'code_chavo', icon: '🛢️', name: 'Sin querer queriendo', desc: 'Descubre el código del Chavo.', secret: true },
   { id: 'boss_chavo', icon: '🛢️', name: '¡Chusma, chusma!', desc: 'Derrota al Chavo en su vecindad.', secret: true },
+  { id: 'code_ola', icon: '🌊', name: '¡Ola, ola!', desc: 'Descubre el código de la Ola y la Pasa.', secret: true },
+  { id: 'boss_ola', icon: '🍇', name: '¡Pasa, pasa!', desc: 'Derrota a la Ola y a la Pasa en su edificio.', secret: true },
   { id: 'boss_verity', icon: '🙂', name: 'La sonrisa se apagó', desc: 'Derrota a VERITY en su casa.', secret: true },
   { id: 'master', icon: '🔓', name: 'Maestro de los secretos', desc: 'Desbloquea a todos los jefes secretos.', secret: true },
   { id: 'rush_final', icon: '👾', name: '???', desc: 'Derrota a todos los jefes juntos en la Zona Glitch.', secret: true },

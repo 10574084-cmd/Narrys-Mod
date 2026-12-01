@@ -34,8 +34,8 @@ function haloTexture() {
 
 const REVIVE_TIME = 2.5, REVIVE_RANGE = 2.6; // segundos y distancia para revivir a un CPU
 const CPU_LOOT_DELAY = 10;
-const BOSS_HP = 14000, EXE_HP = 5000, VERITY_HP = 10000, VERITY_SIZE = 2.2, CHAVO_HP = 20000, CHAVO_SIZE = 3.2;
-const bossIco = b => { const id = String(b && b.meme && b.meme.id); return id.startsWith('secret-exe-') ? '💀' : id === 'secret-verity' ? '🙂' : id === 'secret-chavo' ? '🛢️' : '🍫'; };
+const BOSS_HP = 14000, EXE_HP = 5000, VERITY_HP = 10000, VERITY_SIZE = 2.2, CHAVO_HP = 20000, CHAVO_SIZE = 3.2, DUO_HP = 15000, OLA_SIZE = 3.8, PASA_SIZE = 3.0;
+const bossIco = b => { const id = String(b && b.meme && b.meme.id); return id.startsWith('secret-exe-') ? '💀' : id === 'secret-verity' ? '🙂' : id === 'secret-chavo' ? '🛢️' : id === 'secret-ola' ? '🌊' : id === 'secret-pasa' ? '🍇' : '🍫'; };
 const PICKUP_RESPAWN = 60; // segundos hasta que reaparece un arma recogida (la bazuca no reaparece)
 const RANK = { revolver: 1, smg: 1.5, shotgun: 2, sniper: 2.5, grenade: 2.8, bazooka: 3 };
 const WEAPONS = {
@@ -340,6 +340,54 @@ export class Game {
     $('scare').classList.add('hidden');
   }
 
+  /* ---- edificios de varios pisos: piso elevado + techos siguiendo la altura, y puertas correderas ---- */
+  fy(x, z) { return this.map && this.map.fh && this.world ? this.world.floorY(x, z) : 0; }
+  buildLevels(ft) {
+    const map = this.map, def = this.def, scene = this.scene, fh = map.fh, size = N * CELL;
+    const surf = (hOff, mat, filter) => { // malla con vértices en los centros de celda, con la altura del piso (+hOff)
+      const pos = [], uv = [], idx = [];
+      for (let z = 0; z < N - 1; z++) for (let x = 0; x < N - 1; x++) {
+        if (!filter(x, z)) continue;
+        const b = pos.length / 3;
+        for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const wx = (x + dx + 0.5) * CELL, wz = (z + dz + 0.5) * CELL; pos.push(wx, fh[(z + dz) * N + x + dx] + hOff, wz); uv.push(wx / size, wz / size); }
+        idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, mat); scene.add(m); return m;
+    };
+    const fm = new THREE.MeshStandardMaterial({ map: ft, roughness: 0.92, side: THREE.DoubleSide });
+    surf(0.01, fm, (x, z) => fh[z * N + x] + fh[z * N + x + 1] + fh[(z + 1) * N + x] + fh[(z + 1) * N + x + 1] > 0.02).receiveShadow = true;
+    const ct = TEX[def.tex.ceil[0]](...def.tex.ceil.slice(1)); ct.repeat.set(size / ct.userData.tileW, size / ct.userData.tileH);
+    surf(def.ceilH, new THREE.MeshStandardMaterial({ map: ct, roughness: 0.95, side: THREE.DoubleSide }), () => true);
+    // puertas correderas que se abren solas
+    this.doors = [];
+    const dm = new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.7 }), hm = new THREE.MeshStandardMaterial({ color: 0xd8c070, metalness: 0.6, roughness: 0.3 });
+    for (const d of map.doors || []) {
+      const m = new THREE.Group(), panel = new THREE.Mesh(new THREE.BoxGeometry(CELL - 0.05, def.ceilH - 0.02, 0.22), dm), knob = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), hm);
+      knob.position.set(0.7, -0.1, 0.16); panel.add(knob); m.add(panel);
+      m.position.set(d.x, d.f + def.ceilH / 2, d.z); scene.add(m);
+      this.doors.push({ x: d.x, z: d.z, f: d.f, open: 0, want: 0, mesh: m, cell: Math.floor(d.z / CELL) * N + Math.floor(d.x / CELL) });
+    }
+    for (const d of this.doors) this.world.dc[d.cell] = 1;
+  }
+  updateDoors(dt) {
+    if (!this.doors || !this.doors.length) return;
+    this._doorT = (this._doorT || 0) - dt;
+    if (this._doorT <= 0) { // quién está cerca de cada puerta (cada 0.1 s)
+      this._doorT = 0.1;
+      const ents = [];
+      if (this.player && this.player.alive) ents.push(this.player);
+      for (const c of this.cpus) if (c.alive) ents.push(c);
+      for (const b of this.bots) if (b.active && !b.hidden) ents.push(b);
+      for (const d of this.doors) { d.want = 0; for (const e of ents) if (Math.abs(e.x - d.x) < 3.2 && Math.abs(e.z - d.z) < 3.2) { d.want = 1; break; } }
+    }
+    for (const d of this.doors) {
+      if (d.open === d.want) continue;
+      d.open += Math.sign(d.want - d.open) * Math.min(Math.abs(d.want - d.open), dt * 3.5);
+      d.mesh.position.x = d.x - d.open * (CELL - 0.15); // se desliza dentro de la pared
+      this.world.dc[d.cell] = d.open < 0.55 ? 1 : 0;
+    }
+  }
   /* ------------------------------ ESCENA ------------------------------ */
   buildScene() {
     const def = this.def, q = this.q, map = this.map;
@@ -359,7 +407,8 @@ export class Game {
     scene.add(floor); this.floorTex = ft;
 
     // techo (solo interiores)
-    if (def.indoor) {
+    if (def.floors) this.buildLevels(ft);
+    else if (def.indoor) {
       const ct = TEX[def.tex.ceil[0]](...def.tex.ceil.slice(1));
       ct.repeat.set(size / ct.userData.tileW, size / ct.userData.tileH);
       const ceil = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshStandardMaterial({ map: ct, roughness: 0.95 }));
@@ -616,6 +665,8 @@ export class Game {
     for (const b of this.bots) if (b.meme && String(b.meme.id).startsWith('secret-exe-')) { this.makeBoss(b, 2.6, EXE_HP * (o.hpMul || 1)); b.bw = clamp(2.6 * (b.meme.aspect || 0.7), 1.2, 4.2); }
     for (const b of this.bots) if (b.meme && b.meme.id === 'secret-verity') this.makeBoss(b, VERITY_SIZE, VERITY_HP * (o.hpMul || 1)); // Verity
     for (const b of this.bots) if (b.meme && b.meme.id === 'secret-chavo') { this.makeBoss(b, CHAVO_SIZE, CHAVO_HP * (o.hpMul || 1)); b.bw = clamp(CHAVO_SIZE * (b.meme.aspect || 0.4), 1.0, 4.2); b.killR = 1.3; } // El Chavo
+    for (const b of this.bots) if (b.meme && b.meme.id === 'secret-ola') { this.makeBoss(b, OLA_SIZE, DUO_HP * (o.hpMul || 1)); b.bw = clamp(OLA_SIZE * (b.meme.aspect || 0.5), 1.2, 4.2); b.killR = 1.4; } // Ola
+    for (const b of this.bots) if (b.meme && b.meme.id === 'secret-pasa') { this.makeBoss(b, PASA_SIZE, DUO_HP * (o.hpMul || 1)); b.bw = clamp(PASA_SIZE * (b.meme.aspect || 0.9), 1.2, 4.2); b.killR = 1.3; } // Pasa
     this.bossBot = this.bots.find(b => b.boss) || null;
     if (o.boss) this.bots.filter(b => b.boss).forEach((b, i) => { b.spawnAt = 6 + i * 3 + (o.bossDelay || 0); });
   }
@@ -896,7 +947,7 @@ export class Game {
     beam.position.y = 2.6; mesh.add(beam);
     const price = !free && ammo === null && this.opts.priced ? Shop.FLOOR_PRICE[type] || 0 : 0;
     if (price) { const tag = makeNameTag('🪙 ' + price); tag.position.y = 2.4; tag.scale.set(1.2, 0.3, 1); mesh.add(tag); }
-    mesh.position.set(x, 0, z); this.scene.add(mesh);
+    mesh.position.set(x, this.fy(x, z), z); this.scene.add(mesh);
     return { type, x, z, mesh, model, taken: false, ph: Math.random() * 6, ammo, dropped: ammo !== null, price };
   }
 
@@ -971,7 +1022,7 @@ export class Game {
       spot = c;
     }
     if (!spot) spot = W.cellWorld(free[Math.floor(Math.random() * free.length)]);
-    pk.x = spot.x; pk.z = spot.z; pk.mesh.position.set(spot.x, 0, spot.z); pk.mesh.visible = true; pk.taken = false;
+    pk.x = spot.x; pk.z = spot.z; pk.mesh.position.set(spot.x, this.fy(spot.x, spot.z), spot.z); pk.mesh.visible = true; pk.taken = false;
     this.feed(`🔫 Reapareció un ${WEAPONS[pk.type].name.toLowerCase()}`);
   }
 
@@ -1019,7 +1070,7 @@ export class Game {
     let best = null, bt = def.range;
     for (const b of this.bots) {
       if (!b.active || b.hidden) continue;
-      const vx = b.x - cam.position.x, vy = (b.boss ? b.bh / 2 : 1.45) - cam.position.y, vz = b.z - cam.position.z;
+      const vx = b.x - cam.position.x, vy = (b.boss ? b.bh / 2 : 1.45) + this.fy(b.x, b.z) - cam.position.y, vz = b.z - cam.position.z;
       const t = vx * d.x + vy * d.y + vz * d.z;
       if (t < 0 || t > def.range) continue;
       const dist = Math.hypot(vx - d.x * t, vy - d.y * t, vz - d.z * t);
@@ -1031,7 +1082,7 @@ export class Game {
     let wt = def.range;
     for (let t = 0.6; t < def.range; t += 0.5) {
       const y = cam.position.y + d.y * t;
-      if (y < 0.05 || this.world.collides(cam.position.x + d.x * t, cam.position.z + d.z * t, 0.05)) { wt = t; break; }
+      if (y < this.fy(cam.position.x + d.x * t, cam.position.z + d.z * t) + 0.05 || this.world.collides(cam.position.x + d.x * t, cam.position.z + d.z * t, 0.05)) { wt = t; break; }
     }
     const loud = !!def.blast;
     this.sfx.burst(loud ? 0.5 : 0.18, loud ? 260 : 1400, loud ? 0.9 : 0.8, 0.7, loud ? 'lowpass' : 'bandpass');
@@ -1149,14 +1200,15 @@ export class Game {
     }
     b.x = best.x; b.z = best.z; b.lx = b.x; b.lz = b.z; b.active = true; b.mesh.visible = true; b.halo.visible = true;
     b.state = 'patrol'; b.goalX = null; b.stateT = 0;
+    if (b.meme && b.meme.id === 'secret-pasa' && this.hideInBarrel(b, ref, 8, this.map.hides)) { this.toast('🚪 La Pasa se escondió tras una puerta…', 3200); b.reHide = this.time + 14; return; }
     if (b.meme && b.meme.id === 'secret-chavo' && this.hideInBarrel(b, ref)) { this.toast('🛢️ El Chavo se escondió en un barril…', 3200); return; }
     this.toast(`¡${b.name.toUpperCase()} apareció!`, 2200); this.coopSend({ t: 'toast', m: `¡${b.name.toUpperCase()} apareció!` });
     this.sfx.spawn();
   }
 
   // El Chavo: se mete en un barril y sale de golpe cuando alguien se acerca (o tras un rato, si nadie llega)
-  hideInBarrel(b, ref, minD = 8) {
-    const bl = this.map.barrels || []; if (!bl.length) return false;
+  hideInBarrel(b, ref, minD = 8, list0 = null) {
+    const bl = list0 || this.map.barrels || []; if (!bl.length) return false;
     const cand = bl.filter(q => Math.hypot(q.x - ref.x, q.z - ref.z) > minD && Math.hypot(q.x - b.x, q.z - b.z) > 3);
     const list = cand.length ? cand : bl;
     // prefiere los barriles ~20 m del objetivo: lo bastante cerca para que alguien caiga
@@ -1177,6 +1229,116 @@ export class Game {
     const now = performance.now(); if (now - (this.lastLine || 0) < 2400) return; this.lastLine = now;
     const d = Math.hypot(e.x - this.player.x, e.z - this.player.z), vol = clamp((this.extra.volume / 100) * (e.type === 'player' ? 1.1 : clamp(1.1 - d / 70, 0.3, 1)), 0, 1);
     try { const a = new Audio(url); a.volume = vol; a.play().catch(() => {}); } catch { /* nada */ }
+  }
+
+  /* ---- OLA y PASA: jefes dobles. Cuando uno cae, el otro entra en FASE 2 ---- */
+  duoPhase(b, dt) {
+    const id = b.meme.id, other = this.bots.find(o => o !== b && o.boss && o.meme && (o.meme.id === 'secret-ola' || o.meme.id === 'secret-pasa'));
+    const rage = !!(other && other.dead);
+    if (rage && !b.fase2) {
+      b.fase2 = true; b.fase = 2; b.flash = 0.9; b.atkT = 1.5; b.busy = 0;
+      this.toast(`⚠️ ${b.name}: ¡FASE 2! Su compañero cayó`, 3000); this.feed(`⚠️ ${b.name} entró en FASE 2`, true); this.sfx.spawn();
+    }
+    if (b.busy > 0) { b.busy -= dt; return true; }
+    const tg = b.target; b.atkT = (b.atkT == null ? 3 : b.atkT) - dt;
+    if (id === 'secret-pasa' && !rage && b.reHide && this.time > b.reHide && tg) { // la Pasa vuelve a esconderse tras otra puerta
+      b.reHide = 0; if (this.hideInBarrel(b, tg, 8, this.map.hides)) { this.toast('🚪 La Pasa se escondió tras una puerta…', 2400); return true; }
+    }
+    if (b.atkT > 0 || !tg) return false;
+    if (id === 'secret-ola') this.olaAttack(b, tg, rage); else this.pasaAttack(b, tg, rage);
+    return false;
+  }
+  olaAttack(b, tg, rage) { // ola de agua que arrastra a todos contra la pared
+    b.atkT = rage ? 3.4 : 6; b.busy = 0.5;
+    const base = Math.atan2(tg.z - b.z, tg.x - b.x), n = rage ? 3 : 1;
+    this.addTele(b.x, b.z, 2.2, 0.5, () => {}, 0x40a0ff);
+    this.feed('🌊 ¡La Ola lanza una ola!');
+    for (let k = 0; k < n; k++) {
+      const a = base + (k - (n - 1) / 2) * 0.5, dx = Math.cos(a), dz = Math.sin(a);
+      setTimeout(() => { if (b.dead || this.state === 'ended') return; this.spawnWave(b.x + dx * 2, b.z + dz * 2, dx, dz); }, 500);
+    }
+  }
+  spawnWave(x, z, dx, dz) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(5, 1.6, 0.9), new THREE.MeshBasicMaterial({ color: 0x3fb4e8, transparent: true, opacity: 0.6, fog: false }));
+    const foam = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.35, 1.1), new THREE.MeshBasicMaterial({ color: 0xeaffff, transparent: true, opacity: 0.55, fog: false }));
+    foam.position.y = 0.9; g.add(body, foam); g.rotation.y = Math.atan2(dx, dz) + Math.PI / 2;
+    g.position.set(x, this.fy(x, z) + 0.9, z); this.scene.add(g);
+    (this.waves = this.waves || []).push({ x, z, dx, dz, t: 0, g });
+  }
+  updateWaves(dt) {
+    const W = this.world, ents = [this.player, ...this.cpus];
+    if (this.waves && this.waves.length) for (let i = this.waves.length - 1; i >= 0; i--) {
+      const w = this.waves[i]; w.t += dt;
+      const nx = w.x + w.dx * 13 * dt, nz = w.z + w.dz * 13 * dt;
+      if (w.t > 3 || W.collides(nx, nz, 0.4)) { this.scene.remove(w.g); this.waves.splice(i, 1); continue; }
+      w.x = nx; w.z = nz; w.g.position.set(nx, this.fy(nx, nz) + 0.9 + Math.sin(w.t * 9) * 0.1, nz);
+      for (const e of ents) {
+        if (!e.alive) continue;
+        const rx = e.x - w.x, rz = e.z - w.z, along = rx * w.dx + rz * w.dz, across = rx * -w.dz + rz * w.dx;
+        if (Math.abs(across) < 2.7 && Math.abs(along) < 1.4) { e.pdx = w.dx; e.pdz = w.dz; e.pushT = 1.6; }
+      }
+    }
+    for (const e of ents) if (e.pushT > 0) { e.pushT -= dt; if (e.alive) W.move(e, e.pdx * 15 * dt, e.pdz * 15 * dt); } // arrastrados hasta que choquen con la pared
+  }
+  pasaAttack(b, tg, rage) { // pasitas que rebotan 10 s; si te tocan, los nextbots te controlan
+    b.atkT = rage ? 2.3 : 4; b.busy = 0.35;
+    const base = Math.atan2(tg.z - b.z, tg.x - b.x), n = rage ? 6 : 3;
+    this.feed('🍇 ¡La Pasa lanza pasitas!');
+    for (let k = 0; k < n; k++) {
+      const a = base + (k - (n - 1) / 2) * (rage ? 0.3 : 0.35) + (Math.random() - 0.5) * 0.1;
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), new THREE.MeshBasicMaterial({ color: 0x5a1f3a, fog: false }));
+      const hl = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 5), new THREE.MeshBasicMaterial({ color: 0xc88aa8, fog: false })); hl.position.set(0.1, 0.12, 0.2); m.add(hl);
+      m.position.set(b.x, this.fy(b.x, b.z) + 0.9, b.z); this.scene.add(m);
+      (this.raisins = this.raisins || []).push({ x: b.x + Math.cos(a) * 1.2, z: b.z + Math.sin(a) * 1.2, vx: Math.cos(a) * 13, vz: Math.sin(a) * 13, t: 0, m, by: b });
+    }
+  }
+  updateRaisins(dt) {
+    if (!this.raisins || !this.raisins.length) return;
+    const W = this.world;
+    for (let i = this.raisins.length - 1; i >= 0; i--) {
+      const r = this.raisins[i]; r.t += dt; let hit = null;
+      if (r.t > 10) { this.scene.remove(r.m); this.raisins.splice(i, 1); continue; }
+      const nx = r.x + r.vx * dt, nz = r.z + r.vz * dt;
+      if (W.collides(nx, r.z, 0.3)) r.vx = -r.vx; else r.x = nx;
+      if (W.collides(r.x, nz, 0.3)) r.vz = -r.vz; else r.z = nz;
+      r.m.position.set(r.x, this.fy(r.x, r.z) + 0.9 + Math.abs(Math.sin(r.t * 6)) * 0.25, r.z);
+      for (const e of [this.player, ...this.cpus]) {
+        if (!e.alive || e.invuln > 0 || e.enemy > 0 || (e === this.player && this.ctlT > 0)) continue;
+        if (Math.hypot(e.x - r.x, e.z - r.z) < 0.7 + e.r * 0.5) { hit = e; break; }
+      }
+      if (hit) { this.scene.remove(r.m); this.raisins.splice(i, 1); this.possess(hit, r.by); }
+    }
+  }
+  possess(e, by) {
+    if (e === this.player) { this.ctlT = 5; this.toast('🍇 ¡Los nextbots te controlan!', 3000); this.feed('🍇 ¡Una pasa te hipnotizó!', true); this.fireReq = false; this.fireHeld = false; }
+    else { e.enemy = 30; e.path = null; this.feed(`🍇 ¡${e.name} fue hipnotizado por los nextbots!`); if (e.remote) this.coopSend({ t: 'toast', m: '🍇 ¡Los nextbots te controlan!' }); }
+    this.sfx.spawn();
+  }
+  updateEnemyCpu(c, dt) { // CPU hipnotizado: 30 s del lado de los nextbots, dispara a los demás
+    const W = this.world;
+    c.enemy -= dt;
+    if (!c.ring) { c.ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.0, 24), new THREE.MeshBasicMaterial({ color: 0xff2040, side: THREE.DoubleSide, fog: false })); c.ring.rotation.x = -Math.PI / 2; this.scene.add(c.ring); }
+    c.ring.visible = c.enemy > 0 && c.alive; c.ring.position.set(c.x, this.fy(c.x, c.z) + 0.1, c.z);
+    if (c.enemy <= 0) { c.enemy = 0; c.ring.visible = false; c.path = null; return; }
+    c.retarget = (c.retarget || 0) - dt;
+    if (c.retarget <= 0 || !c.target || !c.target.alive || c.target.enemy > 0) {
+      c.retarget = 0.5; let best = null, bd = 1e9;
+      for (const e of [this.player, ...this.cpus]) { if (!e.alive || e === c || e.enemy > 0) continue; const d = Math.hypot(e.x - c.x, e.z - c.z); if (d < bd) { bd = d; best = e; } }
+      c.target = best;
+    }
+    const tg = c.target; if (!tg) { c.spd = 0; animateHumanoid(c.model, dt, 0, false); return; }
+    const d = Math.hypot(tg.x - c.x, tg.z - c.z), see = W.los(c.x, c.z, tg.x, tg.z, 0.3);
+    if (d > 9 || !see) c.spd = 7 * (this.botGo(c, tg.x, tg.z, 7, dt) >= 0 ? 1 : 0); else c.spd = 0;
+    animateHumanoid(c.model, dt, c.spd, false);
+    c.shootT = (c.shootT || 1) - dt;
+    if (c.shootT <= 0 && see && d < 28) {
+      c.shootT = 0.9 + Math.random() * 0.5; c.yaw = Math.atan2(tg.x - c.x, tg.z - c.z);
+      const y0 = this.fy(c.x, c.z) + 1.3, y1 = this.fy(tg.x, tg.z) + 1.2;
+      const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(c.x, y0, c.z), new THREE.Vector3(tg.x, y1, tg.z)]), new THREE.LineBasicMaterial({ color: 0xff4060, fog: false }));
+      this.scene.add(ln); setTimeout(() => { this.scene.remove(ln); ln.geometry.dispose(); ln.material.dispose(); }, 90);
+      if (Math.random() < 0.55) { const src = this.bots.find(o => o.meme && o.meme.id === 'secret-pasa') || this.bots[0]; this.kill(tg, { name: c.name + ' 😈', boss: false, meme: src.meme }); }
+    }
   }
 
   // cheats: solo en partidas normales sin cooperativo ni jefes (y solo si se desbloquearon)
@@ -1218,8 +1380,10 @@ export class Game {
     }
     this.chunkT = (this.chunkT || 0) - dt; if (this.chunkT <= 0 && this.scene) { this.chunkT = 0.25; this.updateChunks(); }
     if (this.rainbowMats && this.rainbowMats.length) { const h = (this.time * 0.35) % 1; for (const m of this.rainbowMats) m.color.setHSL(h, 0.9, 0.55); }
+    this.updateDoors(dt);
     if (this.guest) { this.updateGuest(dt); return; }
     if (this.tele && this.tele.length) this.updateTele(dt);
+    this.updateWaves(dt); this.updateRaisins(dt);
     if (this.darkT !== undefined && this.scene) { // apagón de Verity
       const dk = this.darkT > 0; if (dk) this.darkT -= dt;
       if (dk && !this._dark) { this._dark = { f: this.scene.fog.density, h: this.hemi.intensity }; }
@@ -1242,6 +1406,16 @@ export class Game {
   updatePlayer(dt) {
     const p = this.player, k = this.keys;
     if (!p.alive) return;
+    if (this.ctlT > 0) { // una pasa te alcanzó: los nextbots te controlan
+      this.ctlT -= dt; this.fireReq = false; this.fireHeld = false; this.jumpReq = false;
+      let bt = null, bd = 1e9; for (const b of this.bots) if (b.boss && b.active && !b.hidden && !b.dead) { const d = Math.hypot(b.x - p.x, b.z - p.z); if (d < bd) { bd = d; bt = b; } }
+      if (bt) {
+        if (p.repath === undefined) Object.assign(p, { path: null, pi: 0, repath: 0, stuckT: 0, lx: p.x, lz: p.z, yaw: 0 });
+        this.botGo(p, bt.x, bt.z, 4.2, dt); // camina hacia el jefe (rodeando paredes)
+        let da = p.yaw + Math.PI - this.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); this.yaw += da * Math.min(1, dt * 5);
+      }
+      p.moving = true; p.bob += dt * 8; return;
+    }
     const K = this.kb;
     let f = (k.has(K.fwd) || k.has('ArrowUp') ? 1 : 0) - (k.has(K.back) || k.has('ArrowDown') ? 1 : 0) - this.joy.y;
     let s = (k.has(K.right) || k.has('ArrowRight') ? 1 : 0) - (k.has(K.left) || k.has('ArrowLeft') ? 1 : 0) + this.joy.x;
@@ -1340,6 +1514,7 @@ export class Game {
     if (c.remote) { if (!c.alive) animateHumanoid(c.model, dt, 0, true); return; } // el amigo lo controla él mismo
     if (!c.alive) { animateHumanoid(c.model, dt, 0, true); return; }
     if (c.invuln > 0) c.invuln -= dt;
+    if (c.enemy > 0) return this.updateEnemyCpu(c, dt);
     // esquiva las zonas de peligro marcadas en el suelo (meteoritos de chocolate, pisotones)
     const hz = this.tele && this.tele.length ? this.tele.find(e => e.danger && Math.hypot(e.x - c.x, e.z - c.z) < e.r + 1.5) : null;
     if (hz) {
@@ -1586,6 +1761,7 @@ export class Game {
       if (near || b.hideT > (b.hideMax || 9)) this.popOut(b);
       return;
     } let sp = 6.8 + (1 - b.hp / b.hpMax) * 2.8;
+    if (b.fase2) sp *= 1.35; // Ola/Pasa enfurecidos por la caída de su compañero
     if (b.meme && b.meme.id === 'secret-chavo') sp *= 1.3; // el Chavo es más rápido
     if (this.opts.bossRamp) sp *= Math.min(1, 0.45 + 0.55 * (this.time - (b.spawnedAt || 0)) / this.opts.bossRamp); // arranca lento para que los CPUs puedan organizarse
     b.retarget -= dt;
@@ -1605,7 +1781,7 @@ export class Game {
   /* ---- fases y ataques propios de cada jefe (se activan al 66 % y al 33 % de vida) ---- */
   addTele(x, z, r, T, fn, col = 0xff2020, danger = false) {
     const m = new THREE.Mesh(new THREE.CircleGeometry(1, 36), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, depthWrite: false, fog: false, side: THREE.DoubleSide }));
-    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.07, z); m.scale.set(r, r, 1); this.scene.add(m);
+    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.07 + this.fy(x, z), z); m.scale.set(r, r, 1); this.scene.add(m);
     this.tele.push({ m, x, z, r, t: 0, T, fn, danger });
   }
   updateTele(dt) {
@@ -1621,6 +1797,7 @@ export class Game {
     return null;
   }
   bossPhase(b, dt) {
+    { const id0 = b.meme && b.meme.id; if (id0 === 'secret-ola' || id0 === 'secret-pasa') return this.duoPhase(b, dt); }
     const ratio = b.hp / b.hpMax, ph = ratio < 0.33 ? 3 : ratio < 0.66 ? 2 : 1;
     if (ph !== (b.fase || 1)) { b.fase = ph; b.atkT = 2.5; b.flash = 0.6; this.toast(`⚠️ ${b.name}: ¡FASE ${ph}!`, 2600); this.feed(`⚠️ ${b.name} entró en la FASE ${ph}`, true); this.sfx.spawn(); }
     if ((b.fase || 1) < 2) return false;
@@ -1749,7 +1926,8 @@ export class Game {
     let fx = p.x, fz = p.z;
     if (p.alive) {
       const bk = this.extra.bob ? 1 : 0;
-      cam.position.set(p.x, 1.65 + p.y + Math.sin(p.bob) * (p.running ? 0.06 : 0.035) * (p.moving ? 1 : 0) * bk, p.z);
+      p.fy = this.fy(p.x, p.z);
+      cam.position.set(p.x, 1.65 + p.fy + p.y + Math.sin(p.bob) * (p.running ? 0.06 : 0.035) * (p.moving ? 1 : 0) * bk, p.z);
       cam.rotation.set(this.pitch, this.yaw, Math.sin(p.bob * 0.5) * 0.004 * (p.moving ? 1 : 0) * bk);
       if (this.flash) this.flash.position.set(0.14, -0.1 + Math.sin(p.bob) * 0.004, 0);
     } else {
@@ -1771,7 +1949,7 @@ export class Game {
       c.model.visible = !far && !c.self; // lejos: no se dibuja ni se anima (más FPS)
       if (far) continue;
       c.model.position.x = c.x; c.model.position.z = c.z;
-      if (c.alive) { c.model.position.y = 0; c.model.rotation.y = c.yaw; animateHumanoid(c.model, dt, c.spd, false); }
+      if (c.alive) { c.model.position.y = this.fy(c.x, c.z); c.model.rotation.y = c.yaw; animateHumanoid(c.model, dt, c.spd, false); }
       if (c.alive) c.tag.visible = this.extra.names && d < 26 && !c.self;
     }
     const nowMs = performance.now();
@@ -1783,7 +1961,7 @@ export class Game {
       b.phase += dt * 7;
       if (b.flash > 0) b.flash -= dt;
       b.mesh.material.color.setHex(b.flash > 0 ? 0xff7070 : b.stun > 0 ? 0x6f9bff : 0xffffff);
-      const bh = b.bh || 2.5, cy = b.boss ? bh / 2 + 0.3 : 1.45;
+      const bh = b.bh || 2.5, cy = (b.boss ? bh / 2 + 0.3 : 1.45) + this.fy(b.x, b.z);
       b.halo.material.opacity = b.state === 'chase' ? 1 : b.state === 'search' ? 0.6 : 0.3;
       const ang = Math.atan2(cam.position.x - b.x, cam.position.z - b.z);
       const sc = 1 + Math.sin(b.phase * 1.3) * 0.05;

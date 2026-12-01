@@ -648,6 +648,63 @@ export const VECINDAD_DEF = {
   lamp: { color: 0xffe2a8, int: 0, dist: 20 }, moon: 0xfff0d0, sunInt: 1.8, flicker: 0, drone: 30, gen: genVecindad,
 };
 
+
+/* ---------------------------- EDIFICIO DE 2 PISOS (Ola ola, pasa pasa) ---------------------------- */
+// Edificio ancho: piso 1 (abajo) y piso 2 (elevado) con habitaciones de puertas correderas que se abren solas,
+// pasillos y dos escaleras (rampas) en los extremos que unen ambos pisos.
+const EDI_H = 3.4;
+function genEdificio(def, rng) {
+  const c = ctxNew(def, rng); const CH = def.ceilH;
+  c.g.fill(1); c.fh = new Float32Array(N * N); c.doors = []; c.hides = [];
+  const zb0 = Math.floor(N / 2) - 3, zb1 = zb0 + 6; // banda de las escaleras
+  const rowF = z => z < zb0 ? EDI_H : z >= zb1 ? 0 : EDI_H * Math.max(0, Math.min(1, (zb1 - (z + 0.5)) / (zb1 - zb0)));
+  const carve = (x, z) => { if (x > 0 && z > 0 && x < N - 1 && z < N - 1) { c.g[I(x, z)] = 0; c.fh[I(x, z)] = rowF(z); } };
+  const prop = (cx, cz, o) => { const f = c.fh[I(cx, cz)]; addProp(c, cx, cz, { ...o, parts: o.parts.map(p => ({ ...p, dy: p.dy + f })) }); };
+  const lamp = (cx, cz) => { const f = c.fh[I(cx, cz)], wx = (cx + 0.5) * CELL, wz = (cz + 0.5) * CELL; c.lamps.push({ x: wx, z: wz, y: f + CH - 0.5 }); c.props.push({ x: wx, z: wz, rot: 0, parts: [box(0, f + CH - 0.03, 0, 1.3, 0.06, 1.3, def.lamp.panel, true)] }); };
+  const HW = 4; // ancho de los pasillos de las escaleras
+  for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) if (x < 1 + HW || x >= N - 1 - HW) carve(x, z);
+  const pal = [0x7a4a2a, 0x5a7a9a, 0x9a4a4a, 0x6a8a5a, 0xb08a5a];
+  for (const [zr0, zr1] of [[1, zb0], [zb1, N - 1]]) {
+    const hh = zr1 - zr0, zc0 = zr0 + Math.floor((hh - 3) / 2), upper = zr0 < zb0;
+    for (let z = zc0; z < zc0 + 3; z++) for (let x = 1 + HW; x < N - 1 - HW; x++) carve(x, z); // pasillo largo
+    for (const side of [0, 1]) {
+      const iz0 = side ? zc0 + 4 : zr0, iz1 = side ? zr1 : zc0 - 1, doorZ = side ? zc0 + 3 : zc0 - 1; // interior [iz0, iz1)
+      if (iz1 - iz0 < 3) continue;
+      for (let x0 = 1 + HW; x0 + 8 <= N - 1 - HW; x0 += 8) {
+        for (let z = iz0; z < iz1; z++) for (let x = x0; x < x0 + 7; x++) carve(x, z);
+        carve(x0 + 3, doorZ); // puerta
+        c.doors.push({ x: (x0 + 3.5) * CELL, z: (doorZ + 0.5) * CELL, ax: 'x', f: rowF(doorZ) });
+        c.hides.push({ x: (x0 + 3.5) * CELL, z: (doorZ + 0.5) * CELL });
+        const col = pal[Math.floor(rng() * pal.length)], mz = side ? iz0 + 1 : iz1 - 2, mid = (iz0 + iz1) >> 1;
+        lamp(x0 + 3, mid);
+        if (rng() < 0.8) prop(x0 + 1, mz, { hx: 0.9, hz: 0.5, parts: [box(0, 0.4, 0, 1.8, 0.8, 1.0, 0x7a4a2a), box(0, 0.85, 0, 1.9, 0.1, 1.1, 0xc9a27a)] }); // mesa
+        if (rng() < 0.7) prop(x0 + 5, mz, { hx: 0.5, hz: 0.5, parts: [box(0, 0.3, 0, 1.0, 0.6, 1.0, col), box(0, 0.75, side ? -0.4 : 0.4, 1.0, 0.7, 0.2, col)] }); // sillón
+        if (rng() < 0.6) prop(x0 + 3, side ? iz1 - 1 : iz0, { hx: 1.0, hz: 0.35, parts: [box(0, 1.0, 0, 2.0, 2.0, 0.6, 0x5a3a1c), box(0, 1.0, 0.31 * (side ? -1 : 1), 1.8, 1.8, 0.04, 0x8a5a2b)] }); // librero
+      }
+    }
+    for (let x = 1 + HW + 3; x < N - 1 - HW - 2; x += 6) { lamp(x, zc0 + 1); if (rng() < 0.6) prop(x + 2, zc0 + (rng() < 0.5 ? 0 : 2), { hx: 0.3, hz: 0.3, parts: [part('cyl', 0, 0.3, 0, 0.55, 0.6, 0.55, 0x9a4a30), part('sphere', 0, 0.85, 0, 0.8, 0.7, 0.8, 0x2f8f3a)] }); } // macetas
+  }
+  for (let z = 3; z < N - 2; z += 5) { const f = rowF(z); if (c.g[I(2, z)] === 0) lamp(2, z); if (c.g[I(N - 3, z)] === 0) lamp(N - 3, z); void f; }
+  // las alturas de las paredes cubren el piso más alto que tengan al lado; las celdas-pared heredan el piso para suavizar el muestreo
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+    if (c.g[I(x, z)] !== 1) continue;
+    let m = 0;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const a = x + dx, b = z + dz; if (a >= 0 && b >= 0 && a < N && b < N && c.g[I(a, b)] !== 1) m = Math.max(m, c.fh[I(a, b)]); }
+    c.fh[I(x, z)] = m; c.hgt[I(x, z)] = m + CH + 0.2;
+  }
+  const free = keepLargest(c);
+  for (const d of c.doors) { const k = I(Math.floor(d.x / CELL), Math.floor(d.z / CELL)); if (c.g[k] !== 0) d.dead = true; }
+  c.doors = c.doors.filter(d => !d.dead); c.hides = c.doors.map(d => ({ x: d.x, z: d.z }));
+  return { c, free };
+}
+
+export const EDIFICIO_DEF = {
+  id: 'edificio', name: 'Edificio de 2 pisos', icon: '🏢', desc: 'Un edificio enorme de dos pisos con escaleras y puertas que se abren solas… ¡Ola, ola! ¡Pasa, pasa! ¡Desbloqueado!',
+  indoor: true, floors: true, wallH: 3.6, ceilH: 3.2, sky: 0x0e0c10, fog: [0x17131a, 0.03], hemi: [0xfff0d8, 0x4a3a2e, 1.3],
+  tex: { wall: ['wallpaper', '#c9b08a', '#b89b72'], floor: ['carpet', '#7a3a3a'], ceil: ['ceiling', '#e8dcc4'] },
+  lamp: { color: 0xffe2b0, int: 34, dist: 17, panel: 0xfff0c8 }, flicker: 0.04, drone: 30, gen: genEdificio,
+};
+
 /* ---------------------------- ZONA DE CONSTRUCCIÓN ---------------------------- */
 function genConstruction(def, rng) {
   const c = ctxNew(def, rng); border(c, 4); const rooms = [];
@@ -901,7 +958,7 @@ export function generateMap(def, seed) {
     const rng = makeRng((seed + attempt * 7919) >>> 0);
     const { c, free } = def.gen(def, rng);
     if (free.length < N * N * 0.22) continue;
-    return { def, seed, N, CELL, grid: c.g, hgt: c.hgt, hx: c.hx, hz: c.hz, props: c.props, lamps: c.lamps, sprites: c.sprites || [], barrels: c.barrels || [], texs: c.texs, srcDefs: c.srcDefs, free };
+    return { def, seed, N, CELL, grid: c.g, hgt: c.hgt, hx: c.hx, hz: c.hz, props: c.props, lamps: c.lamps, sprites: c.sprites || [], barrels: c.barrels || [], fh: c.fh || null, doors: c.doors || [], hides: c.hides || [], texs: c.texs, srcDefs: c.srcDefs, free };
   }
   throw new Error('No se pudo generar el mapa ' + def.id);
 }

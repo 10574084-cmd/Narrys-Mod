@@ -10,6 +10,16 @@ export class World {
     this.closed = new Uint32Array(N * N);
     this.gs = new Float32Array(N * N);
     this.from = new Int32Array(N * N);
+    this.dc = new Uint8Array(N * N); // puertas cerradas (1 = bloquea)
+  }
+
+  // altura del piso en (x,z): interpolación bilineal entre centros de celda (solo mapas con varios niveles)
+  floorY(x, z) {
+    const fh = this.map.fh; if (!fh) return 0;
+    const gx = Math.max(0, Math.min(N - 1.001, x / CELL - 0.5)), gz = Math.max(0, Math.min(N - 1.001, z / CELL - 0.5));
+    const x0 = Math.floor(gx), z0 = Math.floor(gz), tx = gx - x0, tz = gz - z0;
+    const a = fh[z0 * N + x0], b = fh[z0 * N + x0 + 1], c = fh[(z0 + 1) * N + x0], d = fh[(z0 + 1) * N + x0 + 1];
+    return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;
   }
 
   cellWorld(i) { return { x: ((i % N) + 0.5) * CELL, z: (((i / N) | 0) + 0.5) * CELL }; }
@@ -20,7 +30,7 @@ export class World {
     for (let cz = z0; cz <= z1; cz++) for (let cx = x0; cx <= x1; cx++) {
       if (cx < 0 || cz < 0 || cx >= N || cz >= N) return true;
       const i = cz * N + cx, v = this.g[i];
-      if (v === 0) continue;
+      if (v === 0) { if (this.dc[i]) return true; continue; }
       if (v === 1) return true;
       const px = (cx + 0.5) * CELL, pz = (cz + 0.5) * CELL;
       const qx = Math.max(px - this.hx[i], Math.min(px + this.hx[i], x));

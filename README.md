@@ -83,6 +83,13 @@ Cuando derrotas a un jefe secreto aparece un atajo en la esquina superior izquie
 ## Música de los jefes
 Durante el boss fight suena una canción de fondo (en bucle, con el volumen de Opciones): «Odio el chocolate (Chase theme)» contra ODIO EL CHOCOLATE y «EXE FUNK» contra SONIC.EXE y sus amigos (`assets/music/`). Se pausa con el juego y se corta al terminar la ronda.
 
+## Código secreto: Ola ola pasa pasa
+Escribe `Ola ola pasa pasa` en «Códigos secretos»: boss fight doble contra **LA OLA** y **LA PASA** (15 000 de vida cada una, 80 CPUs) en un **Edificio de 2 pisos** (ancho, con escaleras-rampa en los extremos y puertas correderas que se abren solas al acercarse), con la canción `assets/music/ola-pasa.mp3`.
+- **La Ola** lanza olas que arrastran a jugador y CPUs hasta que chocan con una pared (3 olas en abanico en fase 2).
+- **La Pasa** empieza escondida tras una puerta (sale cuando alguien se acerca o a los pocos segundos) y lanza pasitas que rebotan 10 s. Si una te toca, los nextbots te controlan 5 s (caminas solo hacia el jefe y no puedes disparar); si toca a un CPU, se pasa al lado de los nextbots 30 s (aro rojo) y dispara a los demás.
+- **Fase 2:** cuando una cae, la otra se enfurece (35 % más rápida y ataques más frecuentes/numerosos). Si mueres no cuenta, aunque los CPUs los derroten.
+- Mapa con pisos reales: el piso 2 está elevado y se sube por las rampas. (En cooperativo el amigo no ve las olas/pasitas.)
+
 ## Código secreto: Chavo
 Escribe `Chavo` en «Códigos secretos»: boss fight contra **EL CHAVO** (20 000 de vida y 30 % más rápido que los otros jefes) en **La Vecindad** (mapa original inspirado en la vecindad: patio de baldosas, paredes amarillas con zócalo terracota, puertas, lavadero, triciclo, macetas, escaleras y barriles), con 70 CPUs y de fondo «The Elephant Never Forgets» (`assets/music/chavo-elephant.mp3`). El Chavo **se esconde en un barril** y sale de golpe cuando alguien se acerca (~6 m) o, si nadie llega, a los 7–12 s, y entonces persigue. En fase 2 y 3 se vuelve a meter en otro barril para emboscar de nuevo; escondido no recibe daño. Cada vez que atrapa a alguien suena «¡Fue sin querer queriendo!» (`assets/music/chavo-sin-querer.mp3`). Al derrotarlo desbloqueas el mapa y al Chavo como nextbot. (En cooperativo el sonido de captura solo suena en el anfitrión.)
 
