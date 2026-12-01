@@ -374,7 +374,7 @@ export class Game {
     for (const d of this.doors) this.world.dc[d.cell] = 1;
   }
   tryDoor() { // clic sobre una puerta cercana (≤ 4,5 m) para abrirla o cerrarla
-    if (!this.doors || !this.doors.length || !this.player.alive || this.ctlT > 0) return false;
+    if (!this.doors || !this.doors.length || !this.player.alive) return false;
     const cam = this.camera, dir = cam.getWorldDirection(new THREE.Vector3()); let best = null, bt = 1e9;
     for (const d of this.doors) {
       const vx = d.x - cam.position.x, vy = d.f + 1.5 - cam.position.y, vz = d.z - cam.position.z, t = vx * dir.x + vy * dir.y + vz * dir.z;
@@ -1329,35 +1329,26 @@ export class Game {
       if (hit) { this.scene.remove(r.m); this.raisins.splice(i, 1); this.possess(hit, r.by); }
     }
   }
-  possess(e, by) {
-    if (e === this.player) { this.ctlT = 5; this.toast('🍇 ¡Los nextbots te controlan!', 3000); this.feed('🍇 ¡Una pasa te hipnotizó!', true); this.fireReq = false; this.fireHeld = false; }
-    else { e.enemy = 30; e.path = null; this.feed(`🍇 ¡${e.name} fue hipnotizado por los nextbots!`); if (e.remote) this.coopSend({ t: 'toast', m: '🍇 ¡Los nextbots te controlan!' }); }
+  possess(e, by) { // hipnotizado: durante 30 s eres un nextbot (con tu modelo, sin armas) y atrapas a los demás
+    if (e === this.player) { this.ctlT = 30; this.toast('🍇 ¡Eres un nextbot por 30 s! Atrapa a los demás (sin armas)', 3500); this.feed('🍇 ¡Una pasa te hipnotizó!', true); this.fireReq = false; this.fireHeld = false; }
+    else { e.enemy = 30; e.path = null; if (e.gunModel) e.gunModel.visible = false; this.feed(`🍇 ¡${e.name} fue hipnotizado y ahora es un nextbot!`); if (e.remote) this.coopSend({ t: 'toast', m: '🍇 ¡Eres un nextbot por 30 s!' }); }
     this.sfx.spawn();
   }
-  updateEnemyCpu(c, dt) { // CPU hipnotizado: 30 s del lado de los nextbots, dispara a los demás
+  updateEnemyCpu(c, dt) { // CPU hipnotizado: 30 s como nextbot (su modelo, sin armas) persiguiendo y atrapando a los demás
     const W = this.world;
     c.enemy -= dt;
     if (!c.ring) { c.ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.0, 24), new THREE.MeshBasicMaterial({ color: 0xff2040, side: THREE.DoubleSide, fog: false })); c.ring.rotation.x = -Math.PI / 2; this.scene.add(c.ring); }
     c.ring.visible = c.enemy > 0 && c.alive; c.ring.position.set(c.x, this.fy(c.x, c.z) + 0.1, c.z);
-    if (c.enemy <= 0) { c.enemy = 0; c.ring.visible = false; c.path = null; return; }
+    if (c.enemy <= 0) { c.enemy = 0; c.ring.visible = false; c.path = null; if (c.gunModel && c.gun) c.gunModel.visible = true; return; }
     c.retarget = (c.retarget || 0) - dt;
-    if (c.retarget <= 0 || !c.target || !c.target.alive || c.target.enemy > 0) {
+    if (c.retarget <= 0 || !c.target || !c.target.alive || c.target.enemy > 0 || (c.target === this.player && this.ctlT > 0)) {
       c.retarget = 0.5; let best = null, bd = 1e9;
-      for (const e of [this.player, ...this.cpus]) { if (!e.alive || e === c || e.enemy > 0) continue; const d = Math.hypot(e.x - c.x, e.z - c.z); if (d < bd) { bd = d; best = e; } }
+      for (const e of [this.player, ...this.cpus]) { if (!e.alive || e === c || e.enemy > 0 || (e === this.player && this.ctlT > 0)) continue; const d = Math.hypot(e.x - c.x, e.z - c.z); if (d < bd) { bd = d; best = e; } }
       c.target = best;
     }
     const tg = c.target; if (!tg) { c.spd = 0; animateHumanoid(c.model, dt, 0, false); return; }
-    const d = Math.hypot(tg.x - c.x, tg.z - c.z), see = W.los(c.x, c.z, tg.x, tg.z, 0.3);
-    if (d > 9 || !see) c.spd = 7 * (this.botGo(c, tg.x, tg.z, 7, dt) >= 0 ? 1 : 0); else c.spd = 0;
-    animateHumanoid(c.model, dt, c.spd, false);
-    c.shootT = (c.shootT || 1) - dt;
-    if (c.shootT <= 0 && see && d < 28) {
-      c.shootT = 0.9 + Math.random() * 0.5; c.yaw = Math.atan2(tg.x - c.x, tg.z - c.z);
-      const y0 = this.fy(c.x, c.z) + 1.3, y1 = this.fy(tg.x, tg.z) + 1.2;
-      const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(c.x, y0, c.z), new THREE.Vector3(tg.x, y1, tg.z)]), new THREE.LineBasicMaterial({ color: 0xff4060, fog: false }));
-      this.scene.add(ln); setTimeout(() => { this.scene.remove(ln); ln.geometry.dispose(); ln.material.dispose(); }, 90);
-      if (Math.random() < 0.55) { const src = this.bots.find(o => o.meme && o.meme.id === 'secret-pasa') || this.bots[0]; this.kill(tg, { name: c.name + ' 😈', boss: false, meme: src.meme }); }
-    }
+    this.botGo(c, tg.x, tg.z, 7.2, dt); c.spd = 7.2; animateHumanoid(c.model, dt, c.spd, false);
+    if (Math.hypot(tg.x - c.x, tg.z - c.z) < 1.2) { const src = this.bots.find(o => o.meme && o.meme.id === 'secret-pasa') || this.bots[0]; this.kill(tg, { name: c.name + ' 🍇', boss: false, meme: src.meme }); }
   }
 
   // cheats: solo en partidas normales sin cooperativo ni jefes (y solo si se desbloquearon)
@@ -1426,15 +1417,10 @@ export class Game {
   updatePlayer(dt) {
     const p = this.player, k = this.keys;
     if (!p.alive) return;
-    if (this.ctlT > 0) { // una pasa te alcanzó: los nextbots te controlan
-      this.ctlT -= dt; this.fireReq = false; this.fireHeld = false; this.jumpReq = false;
-      let bt = null, bd = 1e9; for (const b of this.bots) if (b.boss && b.active && !b.hidden && !b.dead) { const d = Math.hypot(b.x - p.x, b.z - p.z); if (d < bd) { bd = d; bt = b; } }
-      if (bt) {
-        if (p.repath === undefined) Object.assign(p, { path: null, pi: 0, repath: 0, stuckT: 0, lx: p.x, lz: p.z, yaw: 0 });
-        this.botGo(p, bt.x, bt.z, 4.2, dt); // camina hacia el jefe (rodeando paredes)
-        let da = p.yaw + Math.PI - this.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); this.yaw += da * Math.min(1, dt * 5);
-      }
-      p.moving = true; p.bob += dt * 8; return;
+    if (this.ctlT > 0) { // hipnotizado: eres un nextbot 30 s (sin armas) y atrapas a los CPUs al tocarlos
+      this.ctlT -= dt; this.fireReq = false; this.fireHeld = false;
+      if (this.ctlT <= 0) { this.ctlT = 0; this.toast('Ya eres libre otra vez', 2500); }
+      for (const c of this.cpus) if (c.alive && !(c.enemy > 0) && Math.hypot(c.x - p.x, c.z - p.z) < 1.2) this.kill(c, { name: p.name || 'Jugador', boss: false, meme: (this.bots.find(o => o.meme && o.meme.id === 'secret-pasa') || this.bots[0]).meme });
     }
     const K = this.kb;
     let f = (k.has(K.fwd) || k.has('ArrowUp') ? 1 : 0) - (k.has(K.back) || k.has('ArrowDown') ? 1 : 0) - this.joy.y;
@@ -1892,6 +1878,7 @@ export class Game {
   kill(e, bot) {
     if (!e.alive || e.invuln > 0) return;
     if (e.type === 'player' && this.cheat('god')) return; // cheat: modo dios
+    if (e.enemy > 0 || (e.type === 'player' && this.ctlT > 0)) return; // los hipnotizados son aliados de los nextbots
     e.alive = false;
     this.chavoLine(e, bot);
     if (e.type === 'cpu') {

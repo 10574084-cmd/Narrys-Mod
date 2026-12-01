@@ -86,7 +86,7 @@ Durante el boss fight suena una canción de fondo (en bucle, con el volumen de O
 ## Código secreto: Ola ola pasa pasa
 Escribe `Ola ola pasa pasa` en «Códigos secretos»: boss fight doble contra **LA OLA** y **LA PASA** (5 000 de vida cada una, 80 CPUs) en un **Edificio de 2 pisos** (ancho, con escaleras-rampa en los extremos y puertas correderas que se abren solas al acercarse), con la canción `assets/music/ola-pasa.mp3`.
 - **La Ola** lanza olas que arrastran a jugador y CPUs hasta que chocan con una pared (3 olas en abanico en fase 2).
-- **La Pasa** empieza escondida tras una puerta (sale cuando alguien se acerca o a los pocos segundos) y lanza pasitas que rebotan 10 s. Si una te toca, los nextbots te controlan 5 s (caminas solo hacia el jefe y no puedes disparar); si toca a un CPU, se pasa al lado de los nextbots 30 s (aro rojo) y dispara a los demás.
+- **La Pasa** empieza escondida tras una puerta (sale cuando alguien se acerca o a los pocos segundos) y lanza pasitas que rebotan 10 s. Si una te toca (a ti o a un CPU) quedas hipnotizado 30 s: te conviertes en un **nextbot con tu mismo modelo, sin armas**, eres inmune a los jefes y atrapas a los demás al tocarlos (los CPUs hipnotizados te persiguen; aro rojo bajo sus pies).
 - **Fase 2:** cuando una cae, la otra se enfurece (35 % más rápida y ataques más frecuentes/numerosos). Si mueres no cuenta, aunque los CPUs los derroten.
 - Mapa con pisos reales: el piso 2 está elevado y se sube por las rampas. (En cooperativo el amigo no ve las olas/pasitas.)
 
