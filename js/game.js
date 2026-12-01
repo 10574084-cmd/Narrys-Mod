@@ -34,7 +34,7 @@ function haloTexture() {
 
 const REVIVE_TIME = 2.5, REVIVE_RANGE = 2.6; // segundos y distancia para revivir a un CPU
 const CPU_LOOT_DELAY = 10;
-const BOSS_HP = 14000, EXE_HP = 5000, VERITY_HP = 10000, VERITY_SIZE = 2.2, CHAVO_HP = 20000, CHAVO_SIZE = 3.2, DUO_HP = 15000, OLA_SIZE = 3.8, PASA_SIZE = 3.0;
+const BOSS_HP = 14000, EXE_HP = 5000, VERITY_HP = 10000, VERITY_SIZE = 2.2, CHAVO_HP = 20000, CHAVO_SIZE = 3.2, DUO_HP = 5000, OLA_SIZE = 3.8, PASA_SIZE = 3.0;
 const bossIco = b => { const id = String(b && b.meme && b.meme.id); return id.startsWith('secret-exe-') ? '💀' : id === 'secret-verity' ? '🙂' : id === 'secret-chavo' ? '🛢️' : id === 'secret-ola' ? '🌊' : id === 'secret-pasa' ? '🍇' : '🍫'; };
 const PICKUP_RESPAWN = 60; // segundos hasta que reaparece un arma recogida (la bazuca no reaparece)
 const RANK = { revolver: 1, smg: 1.5, shotgun: 2, sniper: 2.5, grenade: 2.8, bazooka: 3 };
@@ -1222,7 +1222,7 @@ export class Game {
     const sp = this.freeSpotNear(b.x, b.z, 1.6) || this.freeSpotNear(b.x, b.z, 2.4) || this.freeSpotNear(b.x, b.z, 3.2); // sale por un lado del barril (el barril es sólido)
     if (sp) { b.x = sp.x; b.z = sp.z; b.lx = b.x; b.lz = b.z; }
     b.hidden = false; b.mesh.visible = true; b.halo.visible = true; b.flash = 0.4; b.path = null; b.retarget = 0;
-    this.toast('🛢️ ¡EL CHAVO salió del barril!', 2200); this.feed('🛢️ ¡El Chavo salió de un barril!', true); this.sfx.spawn();
+    const pa = b.meme && b.meme.id === 'secret-pasa', nm = b.name.toUpperCase(), ico = pa ? '🚪' : '🛢️'; this.toast(`${ico} ¡${nm} salió ${pa ? 'de una puerta' : 'del barril'}!`, 2200); this.feed(`${ico} ¡${b.name} salió ${pa ? 'de una puerta' : 'de un barril'}!`, true); this.sfx.spawn();
   }
   chavoLine(e, bot) { // «fue sin querer queriendo» cada vez que el Chavo atrapa a alguien
     const url = this.opts.killSfx; if (!url || !(bot && bot.boss)) return;

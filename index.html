@@ -184,6 +184,7 @@
         <section class="panel">
           <h2>Extras</h2>
           <label>Volumen <b id="vVol"></b><input id="pVol" type="range" min="0" max="100" step="5"></label>
+          <div class="row hidden" id="olaTroll"><button id="btnOlaPasa" class="btn" type="button">🌊🍇 Ola Pasa</button></div>
           <h3>📱 Controles táctiles <span class="hint" style="display:inline">(para celular/tablet)</span></h3>
           <label>Tamaño del joystick <b id="vTjoy"></b><input id="pTjoy" type="range" min="60" max="170" step="5"></label>
           <label>Tamaño de los botones <b id="vTbtn"></b><input id="pTbtn" type="range" min="60" max="170" step="5"></label>
@@ -322,6 +323,15 @@
         <button id="tutNext" class="btn" type="button">Siguiente →</button>
       </div>
       <button id="tutSkip" class="tutSkip" type="button">Saltar tutorial</button>
+    </div>
+  </div>
+  <div id="rick" class="hidden">
+    <div class="card">
+      <h2>🌊🍇 ¡OLA, OLA! ¡PASA, PASA!</h2>
+      <p>¿De verdad creíste que había un secreto aquí? 😏 Escanea el QR para reclamar tu premio…</p>
+      <img src="assets/qr-rick.png" alt="QR" width="220" height="220">
+      <p class="hint">Es un rickroll. Te lo ganaste por derrotar a la Ola y a la Pasa. 🎤</p>
+      <div class="row"><button id="rickClose" class="btn" type="button">Cerrar</button></div>
     </div>
   </div>
   <div id="soon" class="hidden"><span>UPDATECOMINSOON</span></div>
