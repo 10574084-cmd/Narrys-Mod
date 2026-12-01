@@ -22,6 +22,13 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Generar HTML offline (un solo archivo)
+        run: |
+          mkdir -p /tmp/ob && cd /tmp/ob && npm init -y >/dev/null && npm i esbuild three@0.160.0 >/dev/null
+          cd "$GITHUB_WORKSPACE" && NODE_PATH=/tmp/ob/node_modules node tools/build-offline.cjs
       - uses: actions/configure-pages@v5
         with:
           enablement: true
