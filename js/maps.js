@@ -584,70 +584,92 @@ export const VERITY_DEF = {
 
 
 /* ---------------------------- LA VECINDAD DEL CHAVO ---------------------------- */
-// Patio central abierto rodeado de dos edificios con puertas, lavadero, barriles, triciclo, macetas y escaleras.
+// Layout de 48×48 (centrado si el mapa es más grande): patio central de baldosas, casas de planta baja al norte
+// (8, 14, 72, 71) con puertas al patio, dos galerías elevadas con barandal a los lados con departamentos de arriba,
+// escaleras a las galerías, lavadero, barriles, portón al sur que da a la calle. Todo en edificio de dos pisos de alto.
 function genVecindad(def, rng) {
-  const c = ctxNew(def, rng); border(c, def.wallH); c.barrels = [];
-  const t = Math.max(6, Math.round(N * 0.17)), rw = 6;
-  for (const north of [true, false]) { // edificios norte y sur con habitaciones (puertas hacia el patio)
-    const z0 = north ? 0 : N - t, front = north ? t - 1 : N - t;
-    wallRect(c, 1, z0, N - 1, z0 + t, def.wallH);
-    for (let x0 = 2; x0 + rw < N - 1; x0 += rw + 1) {
-      for (let z = z0 + 1; z < z0 + t - 1; z++) for (let x = x0; x < x0 + rw; x++) c.g[I(x, z)] = 0;
-      for (let d = 0; d < 2; d++) c.g[I(x0 + 2 + d, front)] = 0; // puerta
-      const mid = north ? z0 + 2 : z0 + t - 3;
-      if (rng() < 0.6) addProp(c, x0 + 1, mid, { hx: 0.8, hz: 0.5, parts: [box(0, 0.4, 0, 1.6, 0.8, 1.0, 0x7a4a2a), box(0, 0.85, 0, 1.7, 0.1, 1.1, 0xc9a27a)] }); // mesa
-      if (rng() < 0.5) addProp(c, x0 + rw - 2, mid, { hx: 0.5, hz: 0.5, parts: [box(0, 0.3, 0, 1.0, 0.6, 1.0, 0xcfd8e0), box(0, 0.65, -0.3, 1.0, 0.1, 0.4, 0xe8e8e8)] }); // cama/sillón
+  const c = ctxNew(def, rng), CH = def.ceilH, H = EDI_H;
+  c.g.fill(1); c.fh = new Float32Array(N * N); c.doors = []; c.labels = []; c.barrels = []; c.roof = new Uint8Array(N * N);
+  const ox = Math.max(0, (N - 48) >> 1), oz = Math.max(0, (N - 48) >> 1), X = x => x + ox, Z = z => z + oz;
+  const carve = (x, z, f = 0, roof = 0) => { const k = I(X(x), Z(z)); c.g[k] = 0; c.fh[k] = f; c.roof[k] = roof; };
+  const wcell = (x, z) => I(X(x), Z(z));
+  const prop = (x, z, o) => { const f = c.fh[wcell(x, z)]; addProp(c, X(x), Z(z), { ...o, parts: o.parts.map(p => ({ ...p, dy: p.dy + f })) }); };
+  const door = (x, z, ax, grp, big, f = 0) => {
+    carve(x, z, f); c.doors.push({ x: (X(x) + 0.5) * CELL, z: (Z(z) + 0.5) * CELL, ax, f, grp, big });
+    const lh = H + 0.4; c.props.push({ x: (X(x) + 0.5) * CELL, z: (Z(z) + 0.5) * CELL, rot: 0, parts: [box(0, f + CH + lh / 2, 0, CELL, lh, CELL, 0xd9aa3a)] }); // dintel sobre la puerta
+  };
+  const label = (x, z, y, text, sc = 1) => c.labels.push({ x: (X(x) + 0.5) * CELL, z: (Z(z) + 0.5) * CELL, y, text, sc });
+  // 1) calle (sur) y patio
+  for (let z = 35; z <= 46; z++) for (let x = 1; x <= 46; x++) carve(x, z);
+  for (let z = 11; z <= 33; z++) for (let x = 10; x <= 37; x++) carve(x, z);
+  // portón de la vecindad (3 puertas juntas) en el muro sur del patio (z=34) + letrero
+  for (let x = 22; x <= 24; x++) door(x, 34, 'x', 'gate', true);
+  label(23, 34, 4.6, 'VECINDAD', 2.4);
+  // 2) casas de planta baja (norte): puertas al patio en z=10
+  const homes = [[10, '8'], [17, '14'], [24, '72'], [31, '71']];
+  for (const [x0, num] of homes) {
+    for (let z = 2; z <= 9; z++) for (let x = x0; x < x0 + 6; x++) carve(x, z, 0, 1);
+    door(x0 + 2, 10, 'x', null); label(x0 + 2, 10, 3.0, num, 0.9);
+    prop(x0 + 1, 3, { hx: 0.9, hz: 0.5, parts: [box(0, 0.4, 0, 1.8, 0.8, 1.0, 0x7a4a2a), box(0, 0.85, 0, 1.9, 0.1, 1.1, 0xc9a27a)] }); // mesa
+    prop(x0 + 4, 3, { hx: 0.5, hz: 0.5, parts: [box(0, 0.3, 0, 1.0, 0.6, 1.0, 0x9a4a4a), box(0, 0.75, -0.4, 1.0, 0.7, 0.2, 0x9a4a4a)] }); // sillón
+    c.lamps.push({ x: (X(x0 + 2) + 0.5) * CELL, z: (Z(5) + 0.5) * CELL, y: CH - 0.5 });
+    c.props.push({ x: (X(x0 + 2) + 0.5) * CELL, z: (Z(5) + 0.5) * CELL, rot: 0, parts: [box(0, CH - 0.03, 0, 1.2, 0.06, 1.2, def.lamp.panel, true)] });
+  }
+  // 3) galerías elevadas oeste (x 7-8, barandal en x=9) y este (x 39-40, barandal en x=38) + departamentos de arriba
+  const apt = (gx0, gx1, wallX, dir) => { // dir: +1 = departamentos hacia el oeste→ puertas en wallX
+    for (let z = 11; z <= 33; z++) for (let x = gx0; x <= gx1; x++) carve(x, z, H, 0);
+    const rooms = [11, 17, 23, 29];
+    for (const z0 of rooms) {
+      const x0 = dir > 0 ? 1 : 42, x1 = dir > 0 ? 5 : 46;
+      for (let z = z0; z < z0 + 5; z++) for (let x = x0; x <= x1; x++) carve(x, z, H, 1);
+      door(wallX, z0 + 2, 'z', null, false, H);
+      label(wallX + (dir > 0 ? 1 : -1), z0 + 2, H + 3.0, String(z0 < 20 ? 3 + (z0 - 11) / 6 : 6 + (z0 - 23) / 6 + (dir > 0 ? 0 : 3)), 0.8);
+      prop(x0 + 1, z0 + 1, { hx: 0.9, hz: 0.5, parts: [box(0, 0.4, 0, 1.8, 0.8, 1.0, 0x7a4a2a)] });
     }
-    // macetas con plantas frente a las paredes
-    for (let x = 3; x < N - 3; x += 3) {
-      const z = north ? t : N - t - 1;
-      if (c.g[I(x, z)] === 0 && c.g[I(x, north ? t - 1 : N - t)] === 1 && rng() < 0.7)
-        addProp(c, x, z, { hx: 0.3, hz: 0.3, parts: [part('cyl', 0, 0.3, 0, 0.55, 0.6, 0.55, 0x9a4a30), part('sphere', 0, 0.85, 0, 0.8, 0.7, 0.8, 0x2f8f3a), part('sphere', 0.15, 1.1, 0.1, 0.45, 0.4, 0.45, 0x3aa047)] });
-    }
-  }
-  const cx = Math.floor(N / 2), cz = Math.floor(N / 2);
-  const mark = (x, z) => c.g[I(x, z)] === 0;
-  // lavadero (rojo-café) en el centro
-  for (let d = -1; d <= 1; d++) if (mark(cx + d, cz)) {
-    addProp(c, cx + d, cz, { hx: 1.1, hz: 0.8, parts: [box(0, 0.5, 0, 2.4, 1.0, 1.4, 0x8a3a24), box(0, 1.02, 0, 2.0, 0.06, 1.0, 0xb8b2a8), part('cyl', 0, 1.3, -0.5, 0.1, 0.5, 0.1, 0x9aa0a8)] });
-    break;
-  }
-  // escaleras al piso de arriba (decorativas, sólidas) pegadas al edificio norte
-  const sx = Math.round(N * 0.7), sz = t;
-  if (c.g[I(sx, sz)] === 0) addProp(c, sx, sz, { hx: 1.2, hz: 1.2, parts: [0, 1, 2, 3, 4].map(k => box(0, 0.25 + k * 0.5, -1 + k * 0.45, 2.4, 0.5, 0.45 * (5 - k) + 0.5, 0xb5583c)) });
-  // barriles de madera (los que usa el Chavo para esconderse) repartidos por el patio
-  const spots = [];
-  const cands = [];
-  for (let z = t + 1; z < N - t - 1; z++) for (let x = 3; x < N - 3; x++) if (c.g[I(x, z)] === 0) cands.push([x, z]);
-  for (let k = 0; k < 400 && spots.length < 7 && cands.length; k++) {
-    const [x, z] = cands[Math.floor(rng() * cands.length)];
-    if (spots.some(([a, b]) => Math.hypot(a - x, b - z) < 6) || Math.hypot(x - cx, z - cz) < 3) continue;
-    spots.push([x, z]);
-  }
-  for (const [x, z] of spots) {
-    addProp(c, x, z, { hx: 0.55, hz: 0.55, parts: [part('cyl', 0, 0.7, 0, 1.15, 1.4, 1.15, 0x8a5a2b), part('cyl', 0, 0.35, 0, 1.2, 0.09, 1.2, 0x555a60), part('cyl', 0, 1.05, 0, 1.2, 0.09, 1.2, 0x555a60), part('cyl', 0, 1.41, 0, 1.0, 0.04, 1.0, 0x5a3a1c)] });
-    c.barrels.push({ x: (x + 0.5) * CELL, z: (z + 0.5) * CELL });
-  }
-  // triciclo rojo, pelota y bancas
-  for (let k = 0; k < 3; k++) {
-    const [x, z] = cands[Math.floor(rng() * cands.length)] || [cx, cz + 2];
-    if (c.g[I(x, z)] !== 0) continue;
-    if (k === 0) addProp(c, x, z, { hx: 0.4, hz: 0.6, rot: rng() * 6, parts: [part('cyl', 0, 0.35, 0.45, 0.6, 0.06, 0.6, 0x222222), part('box', 0, 0.55, 0, 0.1, 0.5, 0.1, 0xd02020), part('box', 0, 0.8, -0.2, 0.5, 0.08, 0.35, 0xd02020), part('cyl', -0.3, 0.2, -0.3, 0.4, 0.05, 0.4, 0x222222), part('cyl', 0.3, 0.2, -0.3, 0.4, 0.05, 0.4, 0x222222)] });
-    else if (k === 1) addProp(c, x, z, { hx: 0.25, hz: 0.25, parts: [part('sphere', 0, 0.25, 0, 0.5, 0.5, 0.5, 0xe8d040), part('box', 0, 0.25, 0, 0.51, 0.06, 0.51, 0xd03030)] });
-    else addProp(c, x, z, { hx: 0.9, hz: 0.3, rot: rng() * 3, parts: [box(0, 0.45, 0, 1.8, 0.1, 0.5, 0x7a4a2a), box(-0.75, 0.22, 0, 0.1, 0.45, 0.4, 0x5a3a1c), box(0.75, 0.22, 0, 0.1, 0.45, 0.4, 0x5a3a1c)] });
+  };
+  apt(7, 9, 6, +1); apt(38, 40, 41, -1);
+  // barandales (pared baja) en el borde de las galerías, con hueco donde llega la escalera
+  const rail = (x, z, axis) => prop(x, z, { hx: axis === 'z' ? 0.12 : 1.25, hz: axis === 'z' ? 1.25 : 0.12, parts: axis === 'z'
+    ? [box(0, 0.5, 0, 0.1, 0.07, 2.5, 0x6a3a1a), box(0, 0.95, 0, 0.12, 0.1, 2.5, 0x8a5a2b), box(0, 0.5, 1.2, 0.1, 1.0, 0.1, 0x6a3a1a), box(0, 0.5, -1.2, 0.1, 1.0, 0.1, 0x6a3a1a)]
+    : [box(0, 0.5, 0, 2.5, 0.07, 0.1, 0x6a3a1a), box(0, 0.95, 0, 2.5, 0.1, 0.12, 0x8a5a2b), box(1.2, 0.5, 0, 0.1, 1.0, 0.1, 0x6a3a1a), box(-1.2, 0.5, 0, 0.1, 1.0, 0.1, 0x6a3a1a)] });
+  for (let z = 11; z <= 33; z++) { if (z < 29 || z > 33) { if (c.g[wcell(9, z)] === 0) { rail(9, z, 'z'); } if (c.g[wcell(38, z)] === 0) rail(38, z, 'z'); } }
+  // 4) escaleras (rampas) desde el patio sur hasta las galerías: oeste x 10-15 y este x 32-37, filas z 30-32
+  for (let z = 30; z <= 32; z++) for (let x = 10; x <= 15; x++) { c.fh[wcell(x, z)] = H * Math.max(0, Math.min(1, (16 - (x + 0.5)) / 6)); }
+  for (let z = 30; z <= 32; z++) for (let x = 32; x <= 37; x++) { c.fh[wcell(x, z)] = H * Math.max(0, Math.min(1, ((x + 0.5) - 32) / 6)); }
+  for (const z of [29, 33]) for (let x = 10; x <= 15; x++) { rail(x, z, 'x'); rail(x + 22, z, 'x'); }
+  // quitar el barandal de las celdas de la galería donde entra la escalera (z 30-32): ya excluidas arriba
+  // 5) patio: lavadero, barriles, triciclo, pelota, macetas, banca, tendedero
+  const clear = (x, z) => x >= 11 && x <= 36 && z >= 12 && z <= 28 && c.g[wcell(x, z)] === 0;
+  for (const dx of [-1, 0, 1]) if (clear(21 + dx, 20)) prop(21 + dx, 20, { hx: 1.25, hz: 0.8, parts: [box(0, 0.5, 0, 2.5, 1.0, 1.5, 0x8a3a24), box(0, 1.02, 0, 2.2, 0.06, 1.1, 0xb8b2a8), part('cyl', 0, 1.3, -0.5, 0.1, 0.5, 0.1, 0x9aa0a8)] });
+  const barrelAt = (x, z) => { if (!clear(x, z)) return; prop(x, z, { hx: 0.55, hz: 0.55, parts: [part('cyl', 0, 0.7, 0, 1.15, 1.4, 1.15, 0x8a5a2b), part('cyl', 0, 0.35, 0, 1.2, 0.09, 1.2, 0x555a60), part('cyl', 0, 1.05, 0, 1.2, 0.09, 1.2, 0x555a60), part('cyl', 0, 1.41, 0, 1.0, 0.04, 1.0, 0x5a3a1c)] }); c.barrels.push({ x: (X(x) + 0.5) * CELL, z: (Z(z) + 0.5) * CELL }); };
+  barrelAt(12, 12); /* el barril del Chavo: junto a su casa (8) */ barrelAt(34, 13); barrelAt(14, 24); barrelAt(29, 24); barrelAt(23, 27); barrelAt(19, 15); barrelAt(32, 20);
+  for (let x = 12; x <= 35; x += 3) if (clear(x, 11) && rng() < 0.7) prop(x, 11, { hx: 0.3, hz: 0.3, parts: [part('cyl', 0, 0.3, 0, 0.55, 0.6, 0.55, 0x9a4a30), part('sphere', 0, 0.85, 0, 0.8, 0.7, 0.8, 0x2f8f3a), part('sphere', 0.15, 1.1, 0.1, 0.45, 0.4, 0.45, 0x3aa047)] }); // macetas
+  if (clear(26, 16)) prop(26, 16, { hx: 0.4, hz: 0.6, rot: 0.4, parts: [part('cyl', 0, 0.35, 0.45, 0.6, 0.06, 0.6, 0x222222), part('box', 0, 0.55, 0, 0.1, 0.5, 0.1, 0xd02020), part('box', 0, 0.8, -0.2, 0.5, 0.08, 0.35, 0xd02020), part('cyl', -0.3, 0.2, -0.3, 0.4, 0.05, 0.4, 0x222222), part('cyl', 0.3, 0.2, -0.3, 0.4, 0.05, 0.4, 0x222222)] }); // triciclo
+  if (clear(16, 18)) prop(16, 18, { hx: 0.25, hz: 0.25, parts: [part('sphere', 0, 0.25, 0, 0.5, 0.5, 0.5, 0xe8d040), part('box', 0, 0.25, 0, 0.51, 0.06, 0.51, 0xd03030)] }); // pelota
+  if (clear(30, 17)) prop(30, 17, { hx: 0.9, hz: 0.3, parts: [box(0, 0.45, 0, 1.8, 0.1, 0.5, 0x7a4a2a), box(-0.75, 0.22, 0, 0.1, 0.45, 0.4, 0x5a3a1c), box(0.75, 0.22, 0, 0.1, 0.45, 0.4, 0x5a3a1c)] }); // banca
+  for (const [x, z] of [[17, 22], [27, 22]]) if (clear(x, z)) prop(x, z, { hx: 0.15, hz: 0.15, parts: [part('cyl', 0, 1.7, 0, 0.12, 3.4, 0.12, 0x6a6a70), box(0, 3.2, 0, 0.1, 0.1, 9.0, 0x555a60), box(0, 2.9, 0, 0.8, 0.9, 0.05, [0xe0e0e0, 0xd05050, 0x5080d0][(x + z) % 3])] }); // tendedero
+  // calle: árboles y un auto
+  for (const [x, z] of [[5, 38], [14, 42], [31, 41], [42, 38], [8, 45]]) if (c.g[wcell(x, z)] === 0) prop(x, z, { hx: 0.4, hz: 0.4, parts: [part('cyl', 0, 1.6, 0, 0.5, 3.2, 0.5, 0x6b4a2a), part('sphere', 0, 3.6, 0, 3.0, 2.2, 3.0, 0x2f8f3a)] });
+  if (c.g[wcell(36, 41)] === 0) prop(36, 41, { hx: 2.0, hz: 1.0, parts: [box(0, 0.55, 0, 4.0, 0.7, 1.8, 0x2e5fb2), box(0.2, 1.1, 0, 2.2, 0.55, 1.6, 0x9ab8e0), part('cyl', 1.2, 0.3, 0.95, 0.6, 0.2, 0.6, 0x111111), part('cyl', -1.2, 0.3, 0.95, 0.6, 0.2, 0.6, 0x111111)] });
+  // alturas de pared: edificio de dos pisos por fuera; celdas-pared heredan el piso vecino
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+    if (c.g[I(x, z)] !== 1) continue;
+    let m = 0;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const a = x + dx, b = z + dz; if (a >= 0 && b >= 0 && a < N && b < N && c.g[I(a, b)] !== 1) m = Math.max(m, c.fh[I(a, b)]); }
+    c.fh[I(x, z)] = m; c.hgt[I(x, z)] = H + CH + 0.4;
   }
   const free = keepLargest(c);
+  c.doors = c.doors.filter(d => c.g[I(Math.floor(d.x / CELL), Math.floor(d.z / CELL))] === 0);
   c.barrels = c.barrels.filter(b => c.g[I(Math.floor(b.x / CELL), Math.floor(b.z / CELL))] === 2);
   return { c, free };
 }
 
 export const VECINDAD_DEF = {
-  id: 'vecindad', name: 'La Vecindad del Chavo', icon: '🛢️', desc: 'Un patio con barriles, lavadero y puertas numeradas… ¡sin querer queriendo! ¡Desbloqueada!',
-  indoor: false, wallH: 5.4, sky: 0x8ec8f2, fog: [0xc9e3f4, 0.012], hemi: [0xffffff, 0x9a8a70, 1.25],
-  tex: { wall: ['vecindad', '#e3b43c', '#b5583c'], floor: ['checker', '#a86a46', '#cfa070'] },
-  lamp: { color: 0xffe2a8, int: 0, dist: 20 }, moon: 0xfff0d0, sunInt: 1.8, flicker: 0, drone: 30, gen: genVecindad,
+  id: 'vecindad', name: 'La Vecindad del Chavo', icon: '🛢️', minN: 48, desc: 'El patio de baldosas, el barril, el lavadero, las casas 8, 14, 72 y 71, las galerías de arriba y el portón… ¡sin querer queriendo! ¡Desbloqueada!',
+  indoor: false, floors: true, roofCells: true, wallH: 6.8, ceilH: 3.2, sky: 0x8ec8f2, fog: [0xc9e3f4, 0.010], hemi: [0xffffff, 0x9a8a70, 1.3],
+  tex: { wall: ['vecindad', '#e3b43c', '#b5583c'], floor: ['checker', '#b07650', '#c48a60'], ceil: ['ceiling', '#e8dcc4'] },
+  lamp: { color: 0xffe2a8, int: 30, dist: 14, panel: 0xfff0c8 }, moon: 0xfff0d0, sunInt: 1.8, flicker: 0, drone: 30, gen: genVecindad,
 };
-
 
 /* ---------------------------- EDIFICIO DE 2 PISOS (Ola ola, pasa pasa) ---------------------------- */
 // Edificio ancho: piso 1 (abajo) y piso 2 (elevado) con habitaciones de puertas correderas que se abren solas,
@@ -699,7 +721,7 @@ function genEdificio(def, rng) {
 }
 
 export const EDIFICIO_DEF = {
-  id: 'edificio', name: 'Edificio de 2 pisos', icon: '🏢', desc: 'Un edificio enorme de dos pisos con escaleras y puertas que se abren solas… ¡Ola, ola! ¡Pasa, pasa! ¡Desbloqueado!',
+  id: 'edificio', name: 'Edificio de 2 pisos', icon: '🏢', minN: 48, desc: 'Un edificio enorme de dos pisos con escaleras y puertas que se abren solas… ¡Ola, ola! ¡Pasa, pasa! ¡Desbloqueado!',
   indoor: true, floors: true, wallH: 3.6, ceilH: 3.2, sky: 0x0e0c10, fog: [0x17131a, 0.03], hemi: [0xfff0d8, 0x4a3a2e, 1.3],
   tex: { wall: ['wallpaper', '#c9b08a', '#b89b72'], floor: ['carpet', '#7a3a3a'], ceil: ['ceiling', '#e8dcc4'] },
   lamp: { color: 0xffe2b0, int: 34, dist: 17, panel: 0xfff0c8 }, flicker: 0.04, drone: 30, gen: genEdificio,
@@ -954,11 +976,12 @@ export const GLITCH_DEF = {
 };
 
 export function generateMap(def, seed) {
+  if (def.minN && N < def.minN) setMapSize(def.minN);
   for (let attempt = 0; attempt < 8; attempt++) {
     const rng = makeRng((seed + attempt * 7919) >>> 0);
     const { c, free } = def.gen(def, rng);
     if (free.length < N * N * 0.22) continue;
-    return { def, seed, N, CELL, grid: c.g, hgt: c.hgt, hx: c.hx, hz: c.hz, props: c.props, lamps: c.lamps, sprites: c.sprites || [], barrels: c.barrels || [], fh: c.fh || null, doors: c.doors || [], hides: c.hides || [], texs: c.texs, srcDefs: c.srcDefs, free };
+    return { def, seed, N, CELL, grid: c.g, hgt: c.hgt, hx: c.hx, hz: c.hz, props: c.props, lamps: c.lamps, sprites: c.sprites || [], barrels: c.barrels || [], fh: c.fh || null, doors: c.doors || [], hides: c.hides || [], labels: c.labels || [], roof: c.roof || null, texs: c.texs, srcDefs: c.srcDefs, free };
   }
   throw new Error('No se pudo generar el mapa ' + def.id);
 }

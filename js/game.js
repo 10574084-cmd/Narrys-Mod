@@ -358,17 +358,34 @@ export class Game {
     const fm = new THREE.MeshStandardMaterial({ map: ft, roughness: 0.92, side: THREE.DoubleSide });
     surf(0.01, fm, (x, z) => fh[z * N + x] + fh[z * N + x + 1] + fh[(z + 1) * N + x] + fh[(z + 1) * N + x + 1] > 0.02).receiveShadow = true;
     const ct = TEX[def.tex.ceil[0]](...def.tex.ceil.slice(1)); ct.repeat.set(size / ct.userData.tileW, size / ct.userData.tileH);
-    surf(def.ceilH, new THREE.MeshStandardMaterial({ map: ct, roughness: 0.95, side: THREE.DoubleSide }), () => true);
+    const rf = def.roofCells && map.roof ? map.roof : null;
+    surf(def.ceilH, new THREE.MeshStandardMaterial({ map: ct, roughness: 0.95, side: THREE.DoubleSide }), rf ? (x, z) => !!(rf[z * N + x] | rf[z * N + x + 1] | rf[(z + 1) * N + x] | rf[(z + 1) * N + x + 1]) : () => true);
+    for (const lb of map.labels || []) { const t = makeNameTag(lb.text); t.scale.set(1.5 * lb.sc, 0.375 * lb.sc, 1); t.position.set(lb.x, lb.y, lb.z); scene.add(t); }
     // puertas correderas que se abren solas
     this.doors = [];
     const dm = new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.7 }), hm = new THREE.MeshStandardMaterial({ color: 0xd8c070, metalness: 0.6, roughness: 0.3 });
     for (const d of map.doors || []) {
       const m = new THREE.Group(), panel = new THREE.Mesh(new THREE.BoxGeometry(CELL - 0.05, def.ceilH - 0.02, 0.22), dm), knob = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), hm);
       knob.position.set(0.7, -0.1, 0.16); panel.add(knob); m.add(panel);
+      if (d.ax === 'z') m.rotation.y = Math.PI / 2;
       m.position.set(d.x, d.f + def.ceilH / 2, d.z); scene.add(m);
-      this.doors.push({ x: d.x, z: d.z, f: d.f, open: 0, want: 0, mesh: m, cell: Math.floor(d.z / CELL) * N + Math.floor(d.x / CELL) });
+      this.doors.push({ x: d.x, z: d.z, ax: d.ax, grp: d.grp, f: d.f, open: 0, want: 0, manual: false, near: 0, mesh: m, cell: Math.floor(d.z / CELL) * N + Math.floor(d.x / CELL) });
     }
     for (const d of this.doors) this.world.dc[d.cell] = 1;
+  }
+  tryDoor() { // clic sobre una puerta cercana (≤ 4,5 m) para abrirla o cerrarla
+    if (!this.doors || !this.doors.length || !this.player.alive || this.ctlT > 0) return false;
+    const cam = this.camera, dir = cam.getWorldDirection(new THREE.Vector3()); let best = null, bt = 1e9;
+    for (const d of this.doors) {
+      const vx = d.x - cam.position.x, vy = d.f + 1.5 - cam.position.y, vz = d.z - cam.position.z, t = vx * dir.x + vy * dir.y + vz * dir.z;
+      if (t < 0.3 || t > 4.5 || t >= bt) continue;
+      const px = vx - dir.x * t, py = vy - dir.y * t, pz = vz - dir.z * t;
+      if (Math.hypot(px, pz) < 1.4 && Math.abs(py) < 1.9) { best = d; bt = t; }
+    }
+    if (!best) return false;
+    const v = !best.manual;
+    for (const d of this.doors) if (d === best || (best.grp && d.grp === best.grp)) d.manual = v;
+    this.sfx.thud(0.2); return true;
   }
   updateDoors(dt) {
     if (!this.doors || !this.doors.length) return;
@@ -379,17 +396,19 @@ export class Game {
       if (this.player && this.player.alive) ents.push(this.player);
       for (const c of this.cpus) if (c.alive) ents.push(c);
       for (const b of this.bots) if (b.active && !b.hidden) ents.push(b);
-      for (const d of this.doors) { d.want = 0; for (const e of ents) if (Math.abs(e.x - d.x) < 3.2 && Math.abs(e.z - d.z) < 3.2) { d.want = 1; break; } }
+      for (const d of this.doors) { d.near = 0; for (const e of ents) if (e !== this.player && Math.abs(e.x - d.x) < 3.2 && Math.abs(e.z - d.z) < 3.2) { d.near = 1; break; } } // CPUs y nextbots abren solos; el jugador hace clic
     }
     for (const d of this.doors) {
+      d.want = d.manual || d.near ? 1 : 0;
       if (d.open === d.want) continue;
       d.open += Math.sign(d.want - d.open) * Math.min(Math.abs(d.want - d.open), dt * 3.5);
-      d.mesh.position.x = d.x - d.open * (CELL - 0.15); // se desliza dentro de la pared
+      if (d.ax === 'z') d.mesh.position.z = d.z - d.open * (CELL - 0.15); else d.mesh.position.x = d.x - d.open * (CELL - 0.15); // se desliza dentro de la pared
       this.world.dc[d.cell] = d.open < 0.55 ? 1 : 0;
     }
   }
   /* ------------------------------ ESCENA ------------------------------ */
   buildScene() {
+    this.doors = []; this.waves = []; this.raisins = [];
     const def = this.def, q = this.q, map = this.map;
     const scene = this.scene = new THREE.Scene();
     scene.background = new THREE.Color(def.sky);
@@ -1147,7 +1166,7 @@ export class Game {
     for (const pk of this.pickups) if (!pk.taken) { pk.ph += dt * 2; pk.model.rotation.y += dt * 1.6; pk.model.position.y = 1.0 + Math.sin(pk.ph) * 0.12; }
     // disparo
     if (this.fireHeld && w && WEAPONS[w.type].auto && p.alive) this.fireReq = true; // armas automáticas: mantener para disparar
-    if (this.fireReq) { this.fireReq = false; if (w) this.fire(); }
+    if (this.fireReq) { this.fireReq = false; if (!this.tryDoor() && w) this.fire(); }
     if (w) {
       w.cd = Math.max(0, w.cd - dt);
       if (w.ammo <= 0 && this.emptyT !== undefined) {
@@ -1381,6 +1400,7 @@ export class Game {
     this.chunkT = (this.chunkT || 0) - dt; if (this.chunkT <= 0 && this.scene) { this.chunkT = 0.25; this.updateChunks(); }
     if (this.rainbowMats && this.rainbowMats.length) { const h = (this.time * 0.35) % 1; for (const m of this.rainbowMats) m.color.setHSL(h, 0.9, 0.55); }
     this.updateDoors(dt);
+    if (this.def.floors && !this._doorTip && this.time > 2 && this.state === 'playing') { this._doorTip = 1; this.toast('🚪 Haz clic sobre una puerta (cerca) para abrirla o cerrarla', 4500); }
     if (this.guest) { this.updateGuest(dt); return; }
     if (this.tele && this.tele.length) this.updateTele(dt);
     this.updateWaves(dt); this.updateRaisins(dt);
