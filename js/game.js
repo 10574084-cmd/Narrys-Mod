@@ -397,7 +397,8 @@ export class Game {
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
       const k = z * N + x; if (g[k] === 1) continue;
       const x0 = x * CELL, x1 = x0 + CELL, z0 = z * CELL, z1 = z0 + CELL;
-      if (ramp[k]) { const ya = this.world.floorY(x0 + 0.01, z0 + 0.01), yb = this.world.floorY(x0 + 0.01, z1 - 0.01); const P = [[x0, ya, z0], [x1, ya, z0], [x1, yb, z1], [x0, yb, z1]]; uvs(P); quad(P, pos, idx); }
+      if (ramp[k] === 2) { const ya = this.world.floorY(x0 + 0.01, z0 + 0.01), yb = this.world.floorY(x1 - 0.01, z0 + 0.01); const P = [[x0, ya, z0], [x1, yb, z0], [x1, yb, z1], [x0, ya, z1]]; uvs(P); quad(P, pos, idx); }
+      else if (ramp[k]) { const ya = this.world.floorY(x0 + 0.01, z0 + 0.01), yb = this.world.floorY(x0 + 0.01, z1 - 0.01); const P = [[x0, ya, z0], [x1, ya, z0], [x1, yb, z1], [x0, yb, z1]]; uvs(P); quad(P, pos, idx); }
       else if (fh[k] > 0.02) { const y = fh[k], P = [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]]; uvs(P); quad(P, pos, idx); }
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { // pared vertical bajo el borde elevado (donde el vecino es más bajo)
         const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;

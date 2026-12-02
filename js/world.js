@@ -19,8 +19,10 @@ export class World {
     if (this.map.cellFloor) { // pisos por celda (planos), con interpolación solo en las rampas
       const ci = Math.max(0, Math.min(N - 1, Math.floor(x / CELL))), cj = Math.max(0, Math.min(N - 1, Math.floor(z / CELL))), kk = cj * N + ci;
       if (!this.map.ramp[kk]) return fh[kk];
-      const f = this.map.fh; let zz = z / CELL - 0.5; zz = Math.max(0, Math.min(N - 1.001, zz)); const z0 = Math.floor(zz), tz = zz - z0;
-      return f[z0 * N + ci] * (1 - tz) + f[(z0 + 1) * N + ci] * tz; // la escalera sube a lo largo de z
+      const f = this.map.fh;
+      if (this.map.ramp[kk] === 2) { let xx = x / CELL - 0.5; xx = Math.max(0, Math.min(N - 1.001, xx)); const x0 = Math.floor(xx), tx = xx - x0; return f[cj * N + x0] * (1 - tx) + f[cj * N + x0 + 1] * tx; } // escalera a lo largo de x
+      let zz = z / CELL - 0.5; zz = Math.max(0, Math.min(N - 1.001, zz)); const z0 = Math.floor(zz), tz = zz - z0;
+      return f[z0 * N + ci] * (1 - tz) + f[(z0 + 1) * N + ci] * tz; // escalera a lo largo de z
     }
     const gx = Math.max(0, Math.min(N - 1.001, x / CELL - 0.5)), gz = Math.max(0, Math.min(N - 1.001, z / CELL - 0.5));
     const x0 = Math.floor(gx), z0 = Math.floor(gz), tx = gx - x0, tz = gz - z0;
