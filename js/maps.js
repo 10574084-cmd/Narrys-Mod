@@ -624,11 +624,10 @@ function genVecindad(def, rng) {
   // ===== FACHADAS (decoración pintada; no se abren) =====
   // primer patio: casas bajo la galería (cara z=8) y puertas de arriba (cara z=5)
   for (const [x, num] of [[19, '8'], [23, '14']]) {
-    dec('door', W(x), 1.25, ZB(8) + E, 0, 1.5, 2.5); label(W(x), ZB(8) + 0.2, 3.0, num, 0.9);
-    dec('window', W(x - 2), 1.7, ZB(8) + E, 0, 1.4, 1.3); dec('window', W(x + 2), 1.7, ZB(8) + E, 0, 1.4, 1.3);
+    label(W(x), ZB(5) + 0.2, H + 3.0, num, 0.9);
     dec('door', W(x), H + 1.25, ZB(5) + E, 0, 1.5, 2.5); dec('window', W(x - 2), H + 1.7, ZB(5) + E, 0, 1.4, 1.3); dec('window', W(x + 2), H + 1.7, ZB(5) + E, 0, 1.4, 1.3);
   }
-  panel(W(21), 1.6, ZB(8) + 0.03, 0, 11.5, 3.2, COL.tan); panel(W(21), 0.5, ZB(8) + 0.04, 0, 11.5, 1.0, COL.red); // casa tan con base roja
+  panel(W(21), H + 1.6, ZB(5) + 0.03, 0, 11.5, 3.2, COL.tan); panel(W(21), H + 0.5, ZB(5) + 0.04, 0, 11.5, 1.0, COL.red); // casa tan con base roja
   dec('door', XB(26) - E, 1.25, WZ(19), -PI / 2, 1.5, 2.5); label(XB(26) - 0.2, WZ(19), 3.0, '72', 0.9); dec('window', XB(26) - E, 1.7, WZ(16), -PI / 2, 1.4, 1.3); // casa de Don Ramón (cara este)
   panel(XB(26) - 0.03, 1.6, WZ(17.5), -PI / 2, 12, 3.2, COL.mustard);
   dec('door', XB(26) - E, 1.25, WZ(13), -PI / 2, 1.5, 2.5); label(XB(26) - 0.2, WZ(13), 3.0, '71', 0.9); dec('window', XB(26) - E, 1.7, WZ(11.5), -PI / 2, 1.4, 1.3);
@@ -644,8 +643,7 @@ function genVecindad(def, rng) {
   panel(XB(6) - 0.03, 1.6, WZ(13), -PI / 2, 6, 3.2, COL.blue);
   // segundo patio: galería (cara z=8), casas bajo ella (cara z=11), pared este, sur y oeste, y panel azul como en la foto
   for (const [x, num] of [[47, '22'], [50, '23']]) { dec('door', W(x), H + 1.25, ZB(8) + E, 0, 1.5, 2.5); label(W(x), ZB(8) + 0.2, H + 3.0, num, 0.8); dec('window', W(x + 1.5), H + 1.7, ZB(8) + E, 0, 1.4, 1.3); }
-  for (const [x, num] of [[40, '9'], [44, '10'], [48, '11']]) { dec('door', W(x), 1.25, ZB(11) + E, 0, 1.5, 2.5); label(W(x), ZB(11) + 0.2, 3.0, num, 0.8); dec('window', W(x + 2), 1.7, ZB(11) + E, 0, 1.4, 1.3); }
-  panel(W(46), 1.6, ZB(11) + 0.03, 0, 12, 3.2, COL.blue);
+  panel(W(49), H + 1.6, ZB(8) + 0.03, 0, 11, 3.2, COL.blue);
   for (const z of [13, 18]) { dec('door', XB(56) - E, 1.25, WZ(z), -PI / 2, 1.5, 2.5); label(XB(56) - 0.2, WZ(z), 3.0, String(30 + z), 0.8); dec('window', XB(56) - E, 1.7, WZ(z + 2.5), -PI / 2, 1.4, 1.3); }
   panel(XB(56) - 0.03, 1.6, WZ(16), -PI / 2, 14, 3.2, COL.mustard); panel(XB(56) - 0.04, 0.5, WZ(16), -PI / 2, 14, 1.0, COL.red);
   for (const x of [40, 46, 52]) { dec('door', W(x), 1.25, ZB(23) - E, PI, 1.5, 2.5); label(W(x), ZB(23) - 0.2, 3.0, String(40 + x), 0.8); dec('window', W(x + 2.5), 1.7, ZB(23) - E, PI, 1.4, 1.3); }
