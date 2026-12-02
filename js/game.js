@@ -418,7 +418,8 @@ export class Game {
     const mats = { door: new THREE.MeshStandardMaterial({ color: 0x7a4a2a, roughness: 0.8 }), frame: new THREE.MeshStandardMaterial({ color: 0x5a3a1c, roughness: 0.8 }), glass: new THREE.MeshStandardMaterial({ color: 0x1c2a34, roughness: 0.2, metalness: 0.3 }), iron: new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.6 }), knob: new THREE.MeshStandardMaterial({ color: 0xd8c070, metalness: 0.6, roughness: 0.3 }) };
     for (const d of this.map.decor || []) {
       const g = new THREE.Group(), add = (w, h, t, m, x = 0, y = 0, z = 0) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, t), m); q.position.set(x, y, z); g.add(q); };
-      if (d.type === 'door') { add(d.w + 0.25, d.h + 0.15, 0.08, mats.frame); add(d.w, d.h, 0.12, mats.door, 0, 0, 0.02); add(0.12, 0.12, 0.08, mats.knob, d.w * 0.35, -0.1, 0.1); add(d.w * 0.7, d.h * 0.42, 0.06, mats.frame, 0, d.h * 0.2, 0.08); }
+      if (d.type === 'panel') { add(d.w, d.h, 0.05, new THREE.MeshStandardMaterial({ color: d.col, roughness: 0.9 })); }
+      else if (d.type === 'door') { add(d.w + 0.25, d.h + 0.15, 0.08, mats.frame); add(d.w, d.h, 0.12, mats.door, 0, 0, 0.02); add(0.12, 0.12, 0.08, mats.knob, d.w * 0.35, -0.1, 0.1); add(d.w * 0.7, d.h * 0.42, 0.06, mats.frame, 0, d.h * 0.2, 0.08); }
       else if (d.type === 'window') { add(d.w + 0.2, d.h + 0.2, 0.08, mats.frame); add(d.w, d.h, 0.1, mats.glass, 0, 0, 0.02); add(0.06, d.h, 0.12, mats.frame); add(d.w, 0.06, 0.12, mats.frame); }
       else { add(d.w + 0.3, d.h + 0.3, 0.1, mats.iron); add(d.w, d.h, 0.14, mats.door, 0, 0, 0.02); add(0.1, d.h, 0.18, mats.iron); for (let i = -3; i <= 3; i += 2) add(d.w * 0.14, d.h * 0.8, 0.2, mats.frame, i * d.w * 0.12, 0, 0.02); }
       g.position.set(d.x, d.y, d.z); g.rotation.y = d.ry || 0; this.scene.add(g);
