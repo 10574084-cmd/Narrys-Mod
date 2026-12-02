@@ -16,6 +16,12 @@ export class World {
   // altura del piso en (x,z): interpolación bilineal entre centros de celda (solo mapas con varios niveles)
   floorY(x, z) {
     const fh = this.map.fh; if (!fh) return 0;
+    if (this.map.cellFloor) { // pisos por celda (planos), con interpolación solo en las rampas
+      const ci = Math.max(0, Math.min(N - 1, Math.floor(x / CELL))), cj = Math.max(0, Math.min(N - 1, Math.floor(z / CELL))), kk = cj * N + ci;
+      if (!this.map.ramp[kk]) return fh[kk];
+      const f = this.map.fh; let zz = z / CELL - 0.5; zz = Math.max(0, Math.min(N - 1.001, zz)); const z0 = Math.floor(zz), tz = zz - z0;
+      return f[z0 * N + ci] * (1 - tz) + f[(z0 + 1) * N + ci] * tz; // la escalera sube a lo largo de z
+    }
     const gx = Math.max(0, Math.min(N - 1.001, x / CELL - 0.5)), gz = Math.max(0, Math.min(N - 1.001, z / CELL - 0.5));
     const x0 = Math.floor(gx), z0 = Math.floor(gz), tx = gx - x0, tz = gz - z0;
     const a = fh[z0 * N + x0], b = fh[z0 * N + x0 + 1], c = fh[(z0 + 1) * N + x0], d = fh[(z0 + 1) * N + x0 + 1];
