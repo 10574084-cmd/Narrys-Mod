@@ -98,16 +98,24 @@ export const TEX = {
     speckle(x, 256, 256, 4000, 0.15, '255,255,255');
     return tex(c, 5, 5);
   },
-  // vecindad: pared amarilla desgastada arriba y zócalo terracota abajo
-  vecindad(a = '#e3b43c', b = '#b5583c') {
+  // vecindad: pared de yeso amarillo ocre con manchas y raspones (como en la serie), sin franjas
+  vecindad(a = '#d9a63a') {
     const [c, x] = mk();
     x.fillStyle = a; x.fillRect(0, 0, 256, 256);
-    speckle(x, 256, 256, 3000, 0.14);
-    x.fillStyle = b; x.fillRect(0, 170, 256, 86);
-    x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(0, 166, 256, 5);
-    for (let i = 0; i < 14; i++) { x.fillStyle = 'rgba(255,255,255,0.12)'; x.beginPath(); x.ellipse(Math.random() * 256, 170 + Math.random() * 30, 14 + Math.random() * 18, 6 + Math.random() * 8, 0, 0, 6.3); x.fill(); }
-    speckle(x, 256, 256, 1500, 0.16);
-    return tex(c, 2.5, 2.5);
+    const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, 'rgba(255,255,255,0.07)'); g.addColorStop(1, 'rgba(90,50,10,0.16)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+    for (let k = 0; k < 18; k++) { x.fillStyle = `rgba(120,70,20,${0.04 + Math.random() * 0.06})`; x.beginPath(); x.ellipse(Math.random() * 256, Math.random() * 256, 18 + Math.random() * 40, 10 + Math.random() * 26, Math.random() * 3, 0, 6.3); x.fill(); }
+    speckle(x, 256, 256, 2600, 0.1);
+    return tex(c, 5, 5);
+  },
+  // losas de cemento gris del patio, con juntas
+  losa(a = '#a3a09a') {
+    const [c, x] = mk();
+    x.fillStyle = a; x.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { x.fillStyle = `rgba(${i + j ? '255,255,255' : '0,0,0'},0.05)`; x.fillRect(i * 128, j * 128, 128, 128); }
+    speckle(x, 256, 256, 4200, 0.13); speckle(x, 256, 256, 900, 0.07, '255,255,255');
+    x.strokeStyle = 'rgba(40,38,34,0.5)'; x.lineWidth = 3;
+    for (const v of [0, 128, 256]) { x.beginPath(); x.moveTo(v, 0); x.lineTo(v, 256); x.stroke(); x.beginPath(); x.moveTo(0, v); x.lineTo(256, v); x.stroke(); }
+    return tex(c, 3.5, 3.5);
   },
   // suelo/paredes a cuadros marrones y crema (estilo colina verde)
   checker(a = '#5a3416', b = '#b88a45') {

@@ -596,11 +596,11 @@ function genVecindad(def, rng) {
   const prop = (x, z, o) => { const f = c.fh[wcell(x, z)]; addProp(c, X(x), Z(z), { ...o, parts: o.parts.map(p => ({ ...p, dy: p.dy + f })) }); };
   const door = (x, z, ax, grp, big, f = 0) => {
     carve(x, z, f); c.doors.push({ x: (X(x) + 0.5) * CELL, z: (Z(z) + 0.5) * CELL, ax, f, grp, big });
-    const lh = H + 0.4; c.props.push({ x: (X(x) + 0.5) * CELL, z: (Z(z) + 0.5) * CELL, rot: 0, parts: [box(0, f + CH + lh / 2, 0, CELL, lh, CELL, 0xd9aa3a)] }); // dintel sobre la puerta
+    const lh = H + 0.4; c.props.push({ x: (X(x) + 0.5) * CELL, z: (Z(z) + 0.5) * CELL, rot: 0, parts: [box(0, f + CH + lh / 2, 0, CELL, lh, CELL, 0xd9a63a)] }); // dintel sobre la puerta
   };
   const label = (x, z, y, text, sc = 1) => c.labels.push({ x: (X(x) + 0.5) * CELL, z: (Z(z) + 0.5) * CELL, y, text, sc });
   // 1) calle (sur) y patio
-  for (let z = 35; z <= 46; z++) for (let x = 1; x <= 46; x++) carve(x, z);
+  for (let z = 35; z <= 37; z++) for (let x = 21; x <= 25; x++) carve(x, z); // zaguán tras el portón (sin calle)
   for (let z = 11; z <= 33; z++) for (let x = 10; x <= 37; x++) carve(x, z);
   // portón de la vecindad (3 puertas juntas) en el muro sur del patio (z=34) + letrero
   for (let x = 22; x <= 24; x++) door(x, 34, 'x', 'gate', true);
@@ -630,8 +630,8 @@ function genVecindad(def, rng) {
   apt(7, 9, 6, +1); apt(38, 40, 41, -1);
   // barandales (pared baja) en el borde de las galerías, con hueco donde llega la escalera
   const rail = (x, z, axis) => prop(x, z, { hx: axis === 'z' ? 0.12 : 1.25, hz: axis === 'z' ? 1.25 : 0.12, parts: axis === 'z'
-    ? [box(0, 0.5, 0, 0.1, 0.07, 2.5, 0x6a3a1a), box(0, 0.95, 0, 0.12, 0.1, 2.5, 0x8a5a2b), box(0, 0.5, 1.2, 0.1, 1.0, 0.1, 0x6a3a1a), box(0, 0.5, -1.2, 0.1, 1.0, 0.1, 0x6a3a1a)]
-    : [box(0, 0.5, 0, 2.5, 0.07, 0.1, 0x6a3a1a), box(0, 0.95, 0, 2.5, 0.1, 0.12, 0x8a5a2b), box(1.2, 0.5, 0, 0.1, 1.0, 0.1, 0x6a3a1a), box(-1.2, 0.5, 0, 0.1, 1.0, 0.1, 0x6a3a1a)] });
+    ? [box(0, 0.5, 0, 0.1, 0.07, 2.5, 0x181818), box(0, 0.95, 0, 0.12, 0.1, 2.5, 0x181818), box(0, 0.5, 1.2, 0.1, 1.0, 0.1, 0x181818), box(0, 0.5, -1.2, 0.1, 1.0, 0.1, 0x181818)]
+    : [box(0, 0.5, 0, 2.5, 0.07, 0.1, 0x181818), box(0, 0.95, 0, 2.5, 0.1, 0.12, 0x181818), box(1.2, 0.5, 0, 0.1, 1.0, 0.1, 0x181818), box(-1.2, 0.5, 0, 0.1, 1.0, 0.1, 0x181818)] });
   for (let z = 11; z <= 33; z++) { if (z < 29 || z > 33) { if (c.g[wcell(9, z)] === 0) { rail(9, z, 'z'); } if (c.g[wcell(38, z)] === 0) rail(38, z, 'z'); } }
   // 4) escaleras (rampas) desde el patio sur hasta las galerías: oeste x 10-15 y este x 32-37, filas z 30-32
   for (let z = 30; z <= 32; z++) for (let x = 10; x <= 15; x++) { c.fh[wcell(x, z)] = H * Math.max(0, Math.min(1, (16 - (x + 0.5)) / 6)); }
@@ -640,17 +640,14 @@ function genVecindad(def, rng) {
   // quitar el barandal de las celdas de la galería donde entra la escalera (z 30-32): ya excluidas arriba
   // 5) patio: lavadero, barriles, triciclo, pelota, macetas, banca, tendedero
   const clear = (x, z) => x >= 11 && x <= 36 && z >= 12 && z <= 28 && c.g[wcell(x, z)] === 0;
-  for (const dx of [-1, 0, 1]) if (clear(21 + dx, 20)) prop(21 + dx, 20, { hx: 1.25, hz: 0.8, parts: [box(0, 0.5, 0, 2.5, 1.0, 1.5, 0x8a3a24), box(0, 1.02, 0, 2.2, 0.06, 1.1, 0xb8b2a8), part('cyl', 0, 1.3, -0.5, 0.1, 0.5, 0.1, 0x9aa0a8)] });
+  if (c.g[wcell(17, 31)] === 0) prop(17, 31, { hx: 1.0, hz: 0.9, parts: [box(0, 0.5, 0, 2.0, 1.0, 1.7, 0xb0524a), box(-0.45, 1.08, 0, 0.9, 0.2, 1.0, 0xcfcfca), box(0.55, 1.05, 0, 0.7, 0.12, 1.2, 0xb0524a), part('cyl', 0.1, 1.4, -0.6, 0.1, 0.5, 0.1, 0x9aa0a8), part('cyl', 0.55, 1.4, 0.3, 0.45, 0.5, 0.45, 0x9a4a30), part('sphere', 0.55, 1.85, 0.3, 0.6, 0.5, 0.6, 0x2f8f3a)] });
+  if (c.g[wcell(21, 20)] === 0) prop(21, 20, { hx: 1.0, hz: 0.9, parts: [box(0, 0.5, 0, 2.0, 1.0, 1.7, 0xb0524a), box(-0.3, 1.08, 0, 1.0, 0.2, 1.0, 0xcfcfca), part('cyl', -0.3, 1.4, -0.6, 0.1, 0.5, 0.1, 0x9aa0a8)] }); // lavadero central
   const barrelAt = (x, z) => { if (!clear(x, z)) return; prop(x, z, { hx: 0.55, hz: 0.55, parts: [part('cyl', 0, 0.7, 0, 1.15, 1.4, 1.15, 0x8a5a2b), part('cyl', 0, 0.35, 0, 1.2, 0.09, 1.2, 0x555a60), part('cyl', 0, 1.05, 0, 1.2, 0.09, 1.2, 0x555a60), part('cyl', 0, 1.41, 0, 1.0, 0.04, 1.0, 0x5a3a1c)] }); c.barrels.push({ x: (X(x) + 0.5) * CELL, z: (Z(z) + 0.5) * CELL }); };
   barrelAt(12, 12); /* el barril del Chavo: junto a su casa (8) */ barrelAt(34, 13); barrelAt(14, 24); barrelAt(29, 24); barrelAt(23, 27); barrelAt(19, 15); barrelAt(32, 20);
-  for (let x = 12; x <= 35; x += 3) if (clear(x, 11) && rng() < 0.7) prop(x, 11, { hx: 0.3, hz: 0.3, parts: [part('cyl', 0, 0.3, 0, 0.55, 0.6, 0.55, 0x9a4a30), part('sphere', 0, 0.85, 0, 0.8, 0.7, 0.8, 0x2f8f3a), part('sphere', 0.15, 1.1, 0.1, 0.45, 0.4, 0.45, 0x3aa047)] }); // macetas
+  for (let x = 12; x <= 35; x += 3) if (clear(x, 11) && rng() < 0.4) prop(x, 11, { hx: 0.3, hz: 0.3, parts: [part('cyl', 0, 0.3, 0, 0.55, 0.6, 0.55, 0x9a4a30), part('sphere', 0, 0.85, 0, 0.8, 0.7, 0.8, 0x2f8f3a), part('sphere', 0.15, 1.1, 0.1, 0.45, 0.4, 0.45, 0x3aa047)] }); // macetas
   if (clear(26, 16)) prop(26, 16, { hx: 0.4, hz: 0.6, rot: 0.4, parts: [part('cyl', 0, 0.35, 0.45, 0.6, 0.06, 0.6, 0x222222), part('box', 0, 0.55, 0, 0.1, 0.5, 0.1, 0xd02020), part('box', 0, 0.8, -0.2, 0.5, 0.08, 0.35, 0xd02020), part('cyl', -0.3, 0.2, -0.3, 0.4, 0.05, 0.4, 0x222222), part('cyl', 0.3, 0.2, -0.3, 0.4, 0.05, 0.4, 0x222222)] }); // triciclo
   if (clear(16, 18)) prop(16, 18, { hx: 0.25, hz: 0.25, parts: [part('sphere', 0, 0.25, 0, 0.5, 0.5, 0.5, 0xe8d040), part('box', 0, 0.25, 0, 0.51, 0.06, 0.51, 0xd03030)] }); // pelota
   if (clear(30, 17)) prop(30, 17, { hx: 0.9, hz: 0.3, parts: [box(0, 0.45, 0, 1.8, 0.1, 0.5, 0x7a4a2a), box(-0.75, 0.22, 0, 0.1, 0.45, 0.4, 0x5a3a1c), box(0.75, 0.22, 0, 0.1, 0.45, 0.4, 0x5a3a1c)] }); // banca
-  for (const [x, z] of [[17, 22], [27, 22]]) if (clear(x, z)) prop(x, z, { hx: 0.15, hz: 0.15, parts: [part('cyl', 0, 1.7, 0, 0.12, 3.4, 0.12, 0x6a6a70), box(0, 3.2, 0, 0.1, 0.1, 9.0, 0x555a60), box(0, 2.9, 0, 0.8, 0.9, 0.05, [0xe0e0e0, 0xd05050, 0x5080d0][(x + z) % 3])] }); // tendedero
-  // calle: árboles y un auto
-  for (const [x, z] of [[5, 38], [14, 42], [31, 41], [42, 38], [8, 45]]) if (c.g[wcell(x, z)] === 0) prop(x, z, { hx: 0.4, hz: 0.4, parts: [part('cyl', 0, 1.6, 0, 0.5, 3.2, 0.5, 0x6b4a2a), part('sphere', 0, 3.6, 0, 3.0, 2.2, 3.0, 0x2f8f3a)] });
-  if (c.g[wcell(36, 41)] === 0) prop(36, 41, { hx: 2.0, hz: 1.0, parts: [box(0, 0.55, 0, 4.0, 0.7, 1.8, 0x2e5fb2), box(0.2, 1.1, 0, 2.2, 0.55, 1.6, 0x9ab8e0), part('cyl', 1.2, 0.3, 0.95, 0.6, 0.2, 0.6, 0x111111), part('cyl', -1.2, 0.3, 0.95, 0.6, 0.2, 0.6, 0x111111)] });
   // alturas de pared: edificio de dos pisos por fuera; celdas-pared heredan el piso vecino
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
     if (c.g[I(x, z)] !== 1) continue;
@@ -665,9 +662,9 @@ function genVecindad(def, rng) {
 }
 
 export const VECINDAD_DEF = {
-  id: 'vecindad', name: 'La Vecindad del Chavo', icon: '🛢️', minN: 48, desc: 'El patio de baldosas, el barril, el lavadero, las casas 8, 14, 72 y 71, las galerías de arriba y el portón… ¡sin querer queriendo! ¡Desbloqueada!',
+  id: 'vecindad', name: 'La Vecindad del Chavo', icon: '🛢️', minN: 48, desc: 'El patio de cemento, el barril, el lavadero, las casas 8, 14, 72 y 71, las galerías con escalera y el portón… ¡sin querer queriendo! ¡Desbloqueada!',
   indoor: false, floors: true, roofCells: true, wallH: 6.8, ceilH: 3.2, sky: 0x8ec8f2, fog: [0xc9e3f4, 0.010], hemi: [0xffffff, 0x9a8a70, 1.3],
-  tex: { wall: ['vecindad', '#e3b43c', '#b5583c'], floor: ['checker', '#b07650', '#c48a60'], ceil: ['ceiling', '#e8dcc4'] },
+  tex: { wall: ['vecindad', '#d9a63a'], floor: ['losa', '#a3a09a'], ceil: ['ceiling', '#e8dcc4'] },
   lamp: { color: 0xffe2a8, int: 30, dist: 14, panel: 0xfff0c8 }, moon: 0xfff0d0, sunInt: 1.8, flicker: 0, drone: 30, gen: genVecindad,
 };
 
